@@ -22,7 +22,8 @@ export async function createServerSupabaseClient() {
             cookieStore.set(name, value, options);
           }
         } catch {
-          // Server Components cannot write cookies. Phase 1.4's proxy refreshes them.
+          // Server Components cannot write cookies. proxy.ts runs before every
+          // page and has already refreshed the session, so nothing is lost.
         }
       },
     },

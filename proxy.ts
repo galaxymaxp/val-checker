@@ -14,5 +14,12 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/dashboard/:path*"],
+  // Every page, so no Server Component ever refreshes the Supabase session
+  // where it cannot save the rotated token (see refreshAuthSession). Left out:
+  // API routes (cron, extension hand-off, and route handlers that write their
+  // own cookies), the sign-in callback that creates the session, and static
+  // files.
+  matcher: [
+    "/((?!api/|auth/confirm|_next/static|_next/image|favicon\\.ico|.*\\.(?:avif|gif|ico|jpe?g|mp4|png|svg|webp|xpi|zip)$).*)",
+  ],
 };
