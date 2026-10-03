@@ -124,7 +124,7 @@ describe("daily shop with multiple Riot accounts", () => {
 
     expect(views).toHaveLength(2);
     expect(views[0]).toEqual({
-      bundle: null,
+      bundles: [],
       checkedAt: "2026-08-16T00:05:00Z",
       connectionId: "conn-one",
       expiresAt: "2026-08-17T00:00:00Z",
@@ -153,7 +153,7 @@ describe("daily shop with multiple Riot accounts", () => {
       rotationDate: "2026-08-16",
     });
     expect(views[1]).toEqual({
-      bundle: null,
+      bundles: [],
       checkedAt: "2026-08-16T00:06:00Z",
       connectionId: "conn-two",
       expiresAt: null,

@@ -31,6 +31,7 @@ export interface DailyShopBundleItemView {
 }
 
 export interface DailyShopBundleView {
+  readonly bundleUuid: string;
   readonly displayIcon: string | null;
   readonly displayName: string | null;
   readonly expiresAt: string;
@@ -59,7 +60,8 @@ export interface DailyShopNightMarketView {
 }
 
 export interface DailyShopView {
-  readonly bundle: DailyShopBundleView | null;
+  /** Bundles still on sale, featured first. */
+  readonly bundles: readonly DailyShopBundleView[];
   readonly checkedAt: string;
   readonly connectionId: string;
   readonly expiresAt: string | null;
@@ -84,21 +86,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function isBundleSnapshot(value: unknown): value is StorefrontBundleSnapshot {
+  return (
+    isRecord(value) &&
+    typeof value.bundleUuid === "string" &&
+    typeof value.expiresAt === "string" &&
+    Array.isArray(value.items)
+  );
+}
+
 /**
  * These columns hold JSON this application wrote itself, but a stored shape
- * still predates any later change to it, so both readers check structure and
- * return null rather than trusting the column.
+ * still predates any later change to it, so the readers check structure rather
+ * than trusting the column. The bundle column held a single object until the
+ * store carried several bundles at once; it now holds a list, and both read
+ * back as a list.
  */
-function readBundle(value: unknown): StorefrontBundleSnapshot | null {
-  if (
-    !isRecord(value) ||
-    typeof value.bundleUuid !== "string" ||
-    typeof value.expiresAt !== "string" ||
-    !Array.isArray(value.items)
-  ) {
-    return null;
+function readBundles(value: unknown): readonly StorefrontBundleSnapshot[] {
+  if (Array.isArray(value)) {
+    return value.filter(isBundleSnapshot);
   }
-  return value as unknown as StorefrontBundleSnapshot;
+  return isBundleSnapshot(value) ? [value] : [];
 }
 
 function readNightMarket(
@@ -175,8 +183,10 @@ export async function loadDailyShops(
         ...(readNightMarket(check.night_market)?.offers ?? []).flatMap(
           (offer) => (offer.levelUuid ? [offer.levelUuid] : []),
         ),
-        ...(readBundle(check.bundle)?.items ?? []).flatMap((item) =>
-          item.itemTypeUuid === SKIN_LEVEL_ITEM_TYPE_ID ? [item.itemUuid] : [],
+        ...readBundles(check.bundle).flatMap((bundle) =>
+          bundle.items.flatMap((item) =>
+            item.itemTypeUuid === SKIN_LEVEL_ITEM_TYPE_ID ? [item.itemUuid] : [],
+          ),
         ),
       ]),
     ),
@@ -296,8 +306,8 @@ export async function loadDailyShops(
 
   const bundleUuids = [
     ...new Set(
-      [...latestByConnectionId.values()].flatMap(
-        (check) => readBundle(check.bundle)?.bundleUuid ?? [],
+      [...latestByConnectionId.values()].flatMap((check) =>
+        readBundles(check.bundle).map((bundle) => bundle.bundleUuid),
       ),
     ),
   ];
@@ -363,27 +373,30 @@ export async function loadDailyShops(
             };
           });
 
-    const storedBundle = readBundle(check.bundle);
-    const bundleItems = (storedBundle?.items ?? []).flatMap((item) => {
-      const skinUuid = skinByLevelUuid.get(item.itemUuid);
-      const skin = skinUuid ? bySkinUuid.get(skinUuid) : undefined;
-      if (!skinUuid || !skin) {
-        return [];
-      }
-      return [
-        {
-          displayIcon: skin.display_icon,
-          displayName: skin.display_name,
-          price: item.discountedPrice,
-          skinUuid,
-        },
-      ];
-    });
-    const metadata = storedBundle
-      ? bundleMetadata.get(storedBundle.bundleUuid)
-      : undefined;
-    const bundle: DailyShopBundleView | null = storedBundle
-      ? {
+    // Like the night market below, a stored check outlives the bundles it
+    // recorded, so each one is shown only until its own expiry.
+    const bundles = readBundles(check.bundle)
+      .filter((storedBundle) => Date.parse(storedBundle.expiresAt) > now.getTime())
+      .map((storedBundle): DailyShopBundleView => {
+        const bundleItems = storedBundle.items.flatMap((item) => {
+          const skinUuid = skinByLevelUuid.get(item.itemUuid);
+          const skin = skinUuid ? bySkinUuid.get(skinUuid) : undefined;
+          if (!skinUuid || !skin) {
+            return [];
+          }
+          return [
+            {
+              displayIcon: skin.display_icon,
+              displayName: skin.display_name,
+              price: item.discountedPrice,
+              skinUuid,
+            },
+          ];
+        });
+        const metadata = bundleMetadata.get(storedBundle.bundleUuid);
+
+        return {
+          bundleUuid: storedBundle.bundleUuid,
           // Widest first: the panel is a band, so the ultra-wide banner keeps
           // its subject where the 16:9 and portrait assets lose it to cropping.
           displayIcon:
@@ -398,8 +411,8 @@ export async function loadDailyShops(
           totalBaseCost: storedBundle.totalBaseCost,
           totalDiscountedCost: storedBundle.totalDiscountedCost,
           totalDiscountPercent: storedBundle.totalDiscountPercent,
-        }
-      : null;
+        };
+      });
 
     // A night market is only shown while it is actually running. The stored
     // check outlives it: the panel reads whatever the last successful check
@@ -436,7 +449,7 @@ export async function loadDailyShops(
       : null;
 
     views.push({
-      bundle,
+      bundles,
       checkedAt: check.checked_at,
       connectionId: connection.id,
       expiresAt: check.expires_at,

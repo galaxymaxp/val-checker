@@ -9,6 +9,11 @@ import {
 } from "@/src/lib/storefront/schema";
 
 vi.mock("server-only", () => ({}));
+// Bundle art is fetched from valorant-api at render time; these tests are
+// about the stored shape, so keep them off the network.
+vi.mock("@/src/lib/catalog/bundle-metadata", () => ({
+  loadBundleMetadata: async () => null,
+}));
 
 const CHECKED_AT = new Date("2026-08-20T00:05:00.000Z");
 const SKIN_LEVEL_ITEM_TYPE_ID = "e7c63390-eda7-46e0-bb7a-a6abdacd2433";
@@ -47,21 +52,65 @@ function bonusStore(offerCount = 2) {
   };
 }
 
-describe("featured bundle snapshot", () => {
-  it("captures the bundle from a real storefront", () => {
+describe("bundle snapshots", () => {
+  it("captures every live bundle from a real storefront, featured first", () => {
     const snapshot = createStorefrontRefreshSnapshot(
       parseStorefrontPayload(realStorefront()),
       CHECKED_AT,
     );
 
-    expect(snapshot.bundle).not.toBeNull();
-    expect(snapshot.bundle?.bundleUuid).toBe(
+    expect(snapshot.bundles.map((bundle) => bundle.bundleUuid)).toEqual([
       "4d368017-4f98-1e89-dbec-31abd2533eb9",
+      "8d29f5fe-402a-94ee-2d67-e29b97dda6f4",
+    ]);
+    const [featured, second] = snapshot.bundles;
+    expect(featured?.items).toHaveLength(6);
+    expect(featured?.totalBaseCost).toBe(9775);
+    expect(featured?.totalDiscountedCost).toBe(6700);
+    expect(featured?.totalDiscountPercent).toBeCloseTo(0.315);
+    expect(second?.items).toHaveLength(9);
+    expect(second?.expiresAt).toBe("2026-08-24T16:38:13.000Z");
+  });
+
+  it("lists a bundle once however many places Riot repeats it", () => {
+    // The real payload already repeats each bundle in Bundle, Bundles, and
+    // FeaturedTileEntries; doubling the lists must still give two bundles.
+    const payload = realStorefront();
+    const featured = payload.FeaturedBundle as {
+      Bundles: unknown[];
+      FeaturedTileEntries: unknown[];
+    };
+    featured.Bundles = [...featured.Bundles, ...featured.Bundles];
+    featured.FeaturedTileEntries = [
+      ...featured.FeaturedTileEntries,
+      ...featured.FeaturedTileEntries,
+    ];
+
+    const snapshot = createStorefrontRefreshSnapshot(
+      parseStorefrontPayload(payload),
+      CHECKED_AT,
     );
-    expect(snapshot.bundle?.items).toHaveLength(6);
-    expect(snapshot.bundle?.totalBaseCost).toBe(9775);
-    expect(snapshot.bundle?.totalDiscountedCost).toBe(6700);
-    expect(snapshot.bundle?.totalDiscountPercent).toBeCloseTo(0.315);
+
+    expect(snapshot.bundles).toHaveLength(2);
+  });
+
+  it("keeps the featured bundle when Riot sends no bundle list", () => {
+    const payload = realStorefront();
+    const featured = payload.FeaturedBundle as {
+      Bundles: unknown[];
+      FeaturedTileEntries: unknown[];
+    };
+    featured.Bundles = [];
+    featured.FeaturedTileEntries = [];
+
+    const snapshot = createStorefrontRefreshSnapshot(
+      parseStorefrontPayload(payload),
+      CHECKED_AT,
+    );
+
+    expect(snapshot.bundles.map((bundle) => bundle.bundleUuid)).toEqual([
+      "4d368017-4f98-1e89-dbec-31abd2533eb9",
+    ]);
   });
 
   it("prices bundle items and keeps their skin-level ids for resolution", () => {
@@ -69,9 +118,9 @@ describe("featured bundle snapshot", () => {
       parseStorefrontPayload(realStorefront()),
       CHECKED_AT,
     );
-    const skinItems = (snapshot.bundle?.items ?? []).filter(
-      (item) => item.itemTypeUuid === SKIN_LEVEL_ITEM_TYPE_ID,
-    );
+    const skinItems = snapshot.bundles
+      .flatMap((bundle) => bundle.items)
+      .filter((item) => item.itemTypeUuid === SKIN_LEVEL_ITEM_TYPE_ID);
 
     expect(skinItems.length).toBeGreaterThan(0);
     for (const item of skinItems) {
@@ -264,9 +313,101 @@ describe("catalog gaps in decoration", () => {
     );
 
     expect(views).toHaveLength(1);
-    expect(views[0]?.bundle?.items).toHaveLength(1);
-    expect(views[0]?.bundle?.items[0]?.displayName).toBe("Known Skin");
+    // This row predates multiple bundles: one bare object, read as a list.
+    expect(views[0]?.bundles).toHaveLength(1);
+    expect(views[0]?.bundles[0]?.items).toHaveLength(1);
+    expect(views[0]?.bundles[0]?.items[0]?.displayName).toBe("Known Skin");
     // The unresolvable item is still counted, not silently erased.
-    expect(views[0]?.bundle?.otherItemCount).toBe(1);
+    expect(views[0]?.bundles[0]?.otherItemCount).toBe(1);
+  });
+});
+
+describe("stored bundle lists", () => {
+  function bundle(bundleUuid: string, expiresAt: string) {
+    return {
+      bundleUuid,
+      expiresAt,
+      items: [],
+      totalBaseCost: 7100,
+      totalDiscountedCost: 4975,
+      totalDiscountPercent: 0.3,
+    };
+  }
+
+  function supabaseWithBundleColumn(bundleColumn: unknown) {
+    return {
+      from: (table: string) => ({
+        select: () => ({
+          eq: () => ({
+            order: () => ({ data: [{ id: "c1", label: "A" }], error: null }),
+            in: () => ({ in: () => ({ data: [], error: null }) }),
+          }),
+          in: () =>
+            table === "shop_checks"
+              ? {
+                  order: () => ({
+                    data: [
+                      {
+                        bundle: bundleColumn,
+                        checked_at: "2026-08-21T05:36:50.000Z",
+                        connection_id: "c1",
+                        expires_at: "2026-08-22T00:00:00.000Z",
+                        night_market: null,
+                        offer_details: [],
+                        offer_skin_uuids: [],
+                        rotation_date: "2026-08-21",
+                      },
+                    ],
+                    error: null,
+                  }),
+                }
+              : { data: [], error: null },
+        }),
+      }),
+    };
+  }
+
+  it("shows every bundle still on sale, in stored order", async () => {
+    const { loadDailyShops } = await import("@/src/lib/storefront/daily-shop");
+    const views = await loadDailyShops(
+      supabaseWithBundleColumn([
+        bundle("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "2026-08-24T00:00:00.000Z"),
+        // Left the store before this read; the stored check outlived it.
+        bundle("bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb", "2026-08-21T05:59:00.000Z"),
+        bundle("cccccccc-3333-4333-8333-cccccccccccc", "2026-09-01T00:00:00.000Z"),
+      ]) as never,
+      "user-id",
+      new Date("2026-08-21T06:00:00.000Z"),
+    );
+
+    expect(views[0]?.bundles.map((view) => view.bundleUuid)).toEqual([
+      "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa",
+      "cccccccc-3333-4333-8333-cccccccccccc",
+    ]);
+  });
+
+  it("skips malformed entries rather than failing the dashboard", async () => {
+    const { loadDailyShops } = await import("@/src/lib/storefront/daily-shop");
+    const views = await loadDailyShops(
+      supabaseWithBundleColumn([
+        { bundleUuid: 42 },
+        bundle("aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa", "2026-08-24T00:00:00.000Z"),
+      ]) as never,
+      "user-id",
+      new Date("2026-08-21T06:00:00.000Z"),
+    );
+
+    expect(views[0]?.bundles).toHaveLength(1);
+  });
+
+  it("has no bundles when the column is empty", async () => {
+    const { loadDailyShops } = await import("@/src/lib/storefront/daily-shop");
+    const views = await loadDailyShops(
+      supabaseWithBundleColumn(null) as never,
+      "user-id",
+      new Date("2026-08-21T06:00:00.000Z"),
+    );
+
+    expect(views[0]?.bundles).toEqual([]);
   });
 });

@@ -7,17 +7,23 @@ interface FeaturedBundleItem {
   readonly skinUuid: string;
 }
 
+interface FeaturedBundleData {
+  readonly bundleUuid: string;
+  readonly displayIcon: string | null;
+  readonly displayName: string | null;
+  readonly expiresAt: string;
+  readonly items: readonly FeaturedBundleItem[];
+  readonly otherItemCount: number;
+  readonly totalBaseCost: number | null;
+  readonly totalDiscountedCost: number | null;
+  readonly totalDiscountPercent: number;
+}
+
 interface FeaturedBundleProps {
-  readonly bundle: {
-    readonly displayIcon: string | null;
-    readonly displayName: string | null;
-    readonly expiresAt: string;
-    readonly items: readonly FeaturedBundleItem[];
-    readonly otherItemCount: number;
-    readonly totalBaseCost: number | null;
-    readonly totalDiscountedCost: number | null;
-    readonly totalDiscountPercent: number;
-  };
+  readonly bundle: FeaturedBundleData;
+  /** Secondary bundles sit in a grid under the featured one, at card size. */
+  readonly compact?: boolean;
+  readonly eyebrow: string;
 }
 
 function formatPrice(value: number | null): string | null {
@@ -30,7 +36,7 @@ function formatPrice(value: number | null): string | null {
  * hold text at contrast. Falls back to a plain surface when no art resolves,
  * since the prices are worth showing on their own.
  */
-export function FeaturedBundle({ bundle }: FeaturedBundleProps) {
+function FeaturedBundle({ bundle, compact = false, eyebrow }: FeaturedBundleProps) {
   const price = formatPrice(bundle.totalDiscountedCost);
   const wasPrice = formatPrice(bundle.totalBaseCost);
   const discounted =
@@ -41,11 +47,14 @@ export function FeaturedBundle({ bundle }: FeaturedBundleProps) {
     month: "short",
     timeZone: "UTC",
   }).format(new Date(bundle.expiresAt));
+  const headingId = `bundle-${bundle.bundleUuid}-heading`;
 
   return (
     <section
-      aria-labelledby="featured-bundle-heading"
-      className="relative isolate flex min-h-64 flex-col justify-end overflow-hidden rounded-panel border border-line bg-bg-card shadow-panel sm:aspect-[5/2] lg:aspect-[16/5]"
+      aria-labelledby={headingId}
+      className={`relative isolate flex min-h-64 flex-col justify-end overflow-hidden rounded-panel border border-line bg-bg-card shadow-panel ${
+        compact ? "sm:aspect-[16/9]" : "sm:aspect-[5/2] lg:aspect-[16/5]"
+      }`}
     >
       {bundle.displayIcon ? (
         <>
@@ -54,7 +63,11 @@ export function FeaturedBundle({ bundle }: FeaturedBundleProps) {
             className="-z-10 object-cover"
             fill
             priority={false}
-            sizes="(min-width: 1440px) 1440px, 100vw"
+            sizes={
+              compact
+                ? "(min-width: 1440px) 720px, (min-width: 640px) 50vw, 100vw"
+                : "(min-width: 1440px) 1440px, 100vw"
+            }
             src={bundle.displayIcon}
           />
           {/* Scrim: dark at the base where the text sits, clear at the top so
@@ -68,8 +81,8 @@ export function FeaturedBundle({ bundle }: FeaturedBundleProps) {
 
       <div className="flex flex-col gap-3 p-5 sm:p-6">
         <div>
-          <p className="eyebrow">FEATURED BUNDLE</p>
-          <h2 className="text-2xl!" id="featured-bundle-heading">
+          <p className="eyebrow">{eyebrow}</p>
+          <h2 className={compact ? "text-xl!" : "text-2xl!"} id={headingId}>
             {bundle.displayName ?? "Featured bundle"}
           </h2>
         </div>
@@ -127,5 +140,43 @@ export function FeaturedBundle({ bundle }: FeaturedBundleProps) {
         ) : null}
       </div>
     </section>
+  );
+}
+
+/**
+ * Riot runs more than one bundle at a time. The first is the one the client
+ * features and keeps the full-width band; the rest follow as smaller key-art
+ * cards so a second bundle reads as part of the store rather than a repeat of
+ * the first. A lone secondary bundle spans the row instead of sitting at half
+ * width next to nothing.
+ */
+export function FeaturedBundles({
+  bundles,
+}: {
+  readonly bundles: readonly FeaturedBundleData[];
+}) {
+  const [featured, ...others] = bundles;
+  if (!featured) {
+    return null;
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <FeaturedBundle bundle={featured} eyebrow="FEATURED BUNDLE" />
+      {others.length > 0 ? (
+        <div
+          className={`grid gap-6 ${others.length > 1 ? "sm:grid-cols-2" : ""}`}
+        >
+          {others.map((bundle) => (
+            <FeaturedBundle
+              bundle={bundle}
+              compact
+              eyebrow="BUNDLE"
+              key={bundle.bundleUuid}
+            />
+          ))}
+        </div>
+      ) : null}
+    </div>
   );
 }

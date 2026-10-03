@@ -48,7 +48,7 @@ export interface StorefrontBundleItem {
 }
 
 /**
- * The featured bundle, kept catalog-independent like the daily offers. The
+ * One live store bundle, kept catalog-independent like the daily offers. The
  * bundle's own name and artwork live behind `bundleUuid` (Riot's DataAssetID)
  * and are resolved when the dashboard reads this back, not while the worker is
  * holding a storefront claim.
@@ -76,7 +76,8 @@ export interface StorefrontNightMarketSnapshot {
 }
 
 export interface CanonicalStorefront {
-  readonly bundle: StorefrontBundleSnapshot | null;
+  /** Every live bundle, featured first, one entry per bundle. */
+  readonly bundles: readonly StorefrontBundleSnapshot[];
   readonly expiresAt: string;
   readonly nightMarket: StorefrontNightMarketSnapshot | null;
   readonly offers: readonly CanonicalStorefrontOffer[];
@@ -92,7 +93,7 @@ export interface CanonicalStorefront {
  * sufficient to durably show that the refresh succeeded.
  */
 export interface StorefrontRefreshSnapshot {
-  readonly bundle: StorefrontBundleSnapshot | null;
+  readonly bundles: readonly StorefrontBundleSnapshot[];
   readonly expiresAt: string;
   readonly nightMarket: StorefrontNightMarketSnapshot | null;
   readonly offers: readonly StorefrontSnapshotOffer[];
@@ -186,34 +187,74 @@ function expiryFromDuration(
   return Number.isFinite(expiresAt.getTime()) ? expiresAt.toISOString() : null;
 }
 
+type StorefrontBundlePayload = StorefrontPayload["FeaturedBundle"]["Bundle"];
+
 function createBundleSnapshot(
-  storefront: StorefrontPayload,
+  bundle: StorefrontBundlePayload,
+  fallbackRemainingSeconds: number,
   checkedAt: Date,
 ): StorefrontBundleSnapshot | null {
-  const featured = storefront.FeaturedBundle.Bundle;
   const expiresAt = expiryFromDuration(
     checkedAt,
-    storefront.FeaturedBundle.BundleRemainingDurationInSeconds ||
-      featured.DurationRemainingInSeconds,
+    bundle.DurationRemainingInSeconds || fallbackRemainingSeconds,
   );
   if (!expiresAt) {
     return null;
   }
 
   return {
-    bundleUuid: featured.DataAssetID,
+    bundleUuid: bundle.DataAssetID,
     expiresAt,
-    items: featured.Items.map((item) => ({
+    items: bundle.Items.map((item) => ({
       amount: item.Item.Amount,
       basePrice: item.BasePrice,
       discountedPrice: item.DiscountedPrice,
       itemTypeUuid: item.Item.ItemTypeID,
       itemUuid: item.Item.ItemID,
     })).sort((left, right) => compareStrings(left.itemUuid, right.itemUuid)),
-    totalBaseCost: preferredAmount(featured.TotalBaseCost),
-    totalDiscountedCost: preferredAmount(featured.TotalDiscountedCost),
-    totalDiscountPercent: featured.TotalDiscountPercent,
+    totalBaseCost: preferredAmount(bundle.TotalBaseCost),
+    totalDiscountedCost: preferredAmount(bundle.TotalDiscountedCost),
+    totalDiscountPercent: bundle.TotalDiscountPercent,
   };
+}
+
+/**
+ * Riot repeats each live bundle in up to three places: `Bundle` (the one the
+ * client features first), `Bundles` (every live bundle), and
+ * `FeaturedTileEntries`. Reading all three and keeping the first sighting of
+ * each DataAssetID gives every bundle exactly once, featured first, without
+ * depending on which list a given client build happens to fill in.
+ */
+function createBundleSnapshots(
+  storefront: StorefrontPayload,
+  checkedAt: Date,
+): StorefrontBundleSnapshot[] {
+  const featured = storefront.FeaturedBundle;
+  const candidates = [
+    featured.Bundle,
+    ...featured.Bundles,
+    ...featured.FeaturedTileEntries.map((tile) => tile.Entry.Bundle),
+  ];
+  const seen = new Set<string>();
+  const snapshots: StorefrontBundleSnapshot[] = [];
+
+  for (const bundle of candidates) {
+    if (seen.has(bundle.DataAssetID)) {
+      continue;
+    }
+    seen.add(bundle.DataAssetID);
+
+    const snapshot = createBundleSnapshot(
+      bundle,
+      featured.BundleRemainingDurationInSeconds,
+      checkedAt,
+    );
+    if (snapshot) {
+      snapshots.push(snapshot);
+    }
+  }
+
+  return snapshots;
 }
 
 /**
@@ -262,7 +303,7 @@ export function createStorefrontRefreshSnapshot(
 
   return {
     ...timing,
-    bundle: createBundleSnapshot(storefront, checkedAt),
+    bundles: createBundleSnapshots(storefront, checkedAt),
     nightMarket: createNightMarketSnapshot(storefront, checkedAt),
     offers,
     // Hashed over the daily offers alone: a bundle or night market countdown
@@ -320,7 +361,7 @@ export function canonicalizeStorefront(
     ),
   ].sort(compareStrings);
   return {
-    bundle: snapshot.bundle,
+    bundles: snapshot.bundles,
     expiresAt: snapshot.expiresAt,
     nightMarket: snapshot.nightMarket,
     offers,

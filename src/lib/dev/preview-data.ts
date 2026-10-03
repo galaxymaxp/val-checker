@@ -107,29 +107,61 @@ export function previewDailyShops(now: Date): readonly DailyShopView[] {
 
   return [
     {
-      bundle: {
-        displayIcon: `${MEDIA}/bundles/d087f4fd-4942-d782-c76c-5e84dc307a66/displayicon2.png`,
-        displayName: "Aeris",
-        expiresAt: nextResetAt,
-        items: [
-          {
-            displayIcon: `${MEDIA}/weaponskins/38d47ee7-414d-8cee-5bbd-aca16656cda9/displayicon.png`,
-            displayName: "Neo Frontier Lasso",
-            price: 3350,
-            skinUuid: "38d47ee7-414d-8cee-5bbd-aca16656cda9",
-          },
-          {
-            displayIcon: `${MEDIA}/weaponskins/5ef15ada-4332-093f-ea15-8a8891d863d0/displayicon.png`,
-            displayName: "Neo Frontier Vandal",
-            price: 1775,
-            skinUuid: "5ef15ada-4332-093f-ea15-8a8891d863d0",
-          },
-        ],
-        otherItemCount: 4,
-        totalBaseCost: 9775,
-        totalDiscountedCost: 6700,
-        totalDiscountPercent: 0.315,
-      },
+      bundles: [
+        {
+          bundleUuid: "d087f4fd-4942-d782-c76c-5e84dc307a66",
+          displayIcon: `${MEDIA}/bundles/d087f4fd-4942-d782-c76c-5e84dc307a66/displayicon2.png`,
+          displayName: "Aeris",
+          expiresAt: nextResetAt,
+          items: [
+            {
+              displayIcon: `${MEDIA}/weaponskins/38d47ee7-414d-8cee-5bbd-aca16656cda9/displayicon.png`,
+              displayName: "Neo Frontier Lasso",
+              price: 3350,
+              skinUuid: "38d47ee7-414d-8cee-5bbd-aca16656cda9",
+            },
+            {
+              displayIcon: `${MEDIA}/weaponskins/5ef15ada-4332-093f-ea15-8a8891d863d0/displayicon.png`,
+              displayName: "Neo Frontier Vandal",
+              price: 1775,
+              skinUuid: "5ef15ada-4332-093f-ea15-8a8891d863d0",
+            },
+          ],
+          otherItemCount: 4,
+          totalBaseCost: 9775,
+          totalDiscountedCost: 6700,
+          totalDiscountPercent: 0.315,
+        },
+        {
+          bundleUuid: "8b699bcc-4096-233c-2e06-a1a037481893",
+          displayIcon: `${MEDIA}/bundles/8b699bcc-4096-233c-2e06-a1a037481893/displayicon2.png`,
+          displayName: "Galleria",
+          expiresAt: nextResetAt,
+          items: [
+            {
+              displayIcon: `${MEDIA}/weaponskins/7a6c65d8-4439-cf7b-1138-e2883f53bff8/displayicon.png`,
+              displayName: "Galleria Warden",
+              price: 1275,
+              skinUuid: "7a6c65d8-4439-cf7b-1138-e2883f53bff8",
+            },
+          ],
+          otherItemCount: 4,
+          totalBaseCost: 7100,
+          totalDiscountedCost: 4975,
+          totalDiscountPercent: 0.3,
+        },
+        {
+          bundleUuid: "8d29f5fe-402a-94ee-2d67-e29b97dda6f4",
+          displayIcon: `${MEDIA}/bundles/8d29f5fe-402a-94ee-2d67-e29b97dda6f4/displayicon2.png`,
+          displayName: "Run It Back: Neo Frontier",
+          expiresAt: nextResetAt,
+          items: [],
+          otherItemCount: 9,
+          totalBaseCost: 14275,
+          totalDiscountedCost: 9775,
+          totalDiscountPercent: 0.315,
+        },
+      ],
       checkedAt: new Date(now.getTime() - 3_600_000).toISOString(),
       connectionId: CONNECTION_ID,
       expiresAt: nextResetAt,

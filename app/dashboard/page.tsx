@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { DailyShopStage } from "@/app/dashboard/_components/daily-shop-stage";
 import { EmptyRiotSkinShowcase } from "@/app/dashboard/_components/empty-riot-skin-showcase";
-import { FeaturedBundle } from "@/app/dashboard/_components/featured-bundle";
+import { FeaturedBundles } from "@/app/dashboard/_components/featured-bundle";
 import { InventoryGrid } from "@/app/dashboard/_components/inventory-grid";
 import { NightMarket } from "@/app/dashboard/_components/night-market";
 import { RiotAccountSwitcher } from "@/app/dashboard/riot-account-switcher";
@@ -158,13 +158,15 @@ function renderDashboard({
         />
       ) : null}
       {/* Store content stays together and above the collection: today's
-          offers, then anything else the store is running right now. The
-          bundle below the watchlist read as an afterthought, two screens
-          down from the store it belongs to. */}
+          offers, then anything else the store is running right now. Bundles
+          below the watchlist read as an afterthought, two screens down from
+          the store they belong to. */}
       {selectedShop?.nightMarket ? (
         <NightMarket nightMarket={selectedShop.nightMarket} />
       ) : null}
-      {selectedShop?.bundle ? <FeaturedBundle bundle={selectedShop.bundle} /> : null}
+      {selectedShop && selectedShop.bundles.length > 0 ? (
+        <FeaturedBundles bundles={selectedShop.bundles} />
+      ) : null}
       <InventoryGrid
         connectionId={selectedAccount?.id ?? null}
         tiles={tiles}

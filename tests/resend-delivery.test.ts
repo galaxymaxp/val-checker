@@ -33,7 +33,7 @@ function canonicalStorefront(
   skinUuids: readonly string[] = [firstSkinUuid],
 ): CanonicalStorefront {
   return {
-    bundle: null,
+    bundles: [],
     expiresAt: "2026-08-15T00:00:00.000Z",
     nightMarket: null,
     offers: [],

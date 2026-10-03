@@ -501,7 +501,7 @@ export class SupabaseDailyStorefrontRepository
   }
 
   /**
-   * Writes the featured bundle and night market onto the row the refresh RPC
+   * Writes the live bundles and night market onto the row the refresh RPC
    * just created. They are a second statement rather than RPC arguments
    * because changing that function's signature means a migration against a
    * ledger that is deliberately gated, and neither column is load-bearing:
@@ -512,7 +512,7 @@ export class SupabaseDailyStorefrontRepository
     shopCheckId: string,
     storefront: PersistableStorefront,
   ): Promise<void> {
-    if (!storefront.bundle && !storefront.nightMarket) {
+    if (storefront.bundles.length === 0 && !storefront.nightMarket) {
       return;
     }
 
@@ -520,7 +520,10 @@ export class SupabaseDailyStorefrontRepository
       await this.supabase
         .from("shop_checks")
         .update({
-          bundle: storefront.bundle,
+          // The column predates multiple bundles and holds the whole list.
+          // Rows written before then hold one bare object; the dashboard reads
+          // both shapes.
+          bundle: storefront.bundles.length > 0 ? storefront.bundles : null,
           night_market: storefront.nightMarket,
         })
         .eq("id", shopCheckId);

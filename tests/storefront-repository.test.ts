@@ -436,7 +436,7 @@ describe("storefront repository trigger policy", () => {
       consumeManualClaim: true,
       rotationLease,
       storefront: {
-        bundle: null,
+        bundles: [],
         expiresAt: "2026-08-18T00:00:00.000Z",
         nightMarket: null,
         offers: [
@@ -458,7 +458,7 @@ describe("storefront repository trigger policy", () => {
       consumeManualClaim: false,
       rotationLease: null,
       storefront: {
-        bundle: null,
+        bundles: [],
         expiresAt: "2026-08-18T00:00:00.000Z",
         nightMarket: null,
         offers: [
