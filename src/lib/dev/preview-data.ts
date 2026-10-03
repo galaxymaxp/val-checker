@@ -362,6 +362,14 @@ export function previewInventory(): readonly InventoryTileView[] {
       "Prime Vandal",
     ),
     weapon(
+      "Warden",
+      "8db0a1bf-4a50-832a-4566-faaaa6d250ca",
+      "RIFLES",
+      2,
+      0,
+      null,
+    ),
+    weapon(
       "Marshal",
       "c4883e50-4494-202c-3ec3-6b8a9284f00b",
       "SNIPER RIFLES",
