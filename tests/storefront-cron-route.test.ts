@@ -25,6 +25,7 @@ describe("daily storefront cron route", () => {
           trigger: "cron",
         },
       ],
+      catalogSynced: true,
       checked: 1,
       failed: 0,
       notificationFailures: 0,
@@ -86,6 +87,7 @@ describe("daily storefront cron route", () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body).toEqual({
+      catalogSynced: true,
       checked: 1,
       failed: 0,
       notificationFailures: 0,

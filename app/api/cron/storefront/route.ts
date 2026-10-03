@@ -33,6 +33,7 @@ export async function GET(request: Request): Promise<Response> {
     // sanitized results are persisted in riot_run_logs and remain available to
     // internal/manual callers without putting connection ids in platform logs.
     const diagnostic = {
+      catalogSynced: summary.catalogSynced,
       checked: summary.checked,
       failed: summary.failed,
       notificationFailures: summary.notificationFailures,

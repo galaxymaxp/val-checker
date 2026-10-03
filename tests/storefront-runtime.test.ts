@@ -4,6 +4,7 @@ import type { Session } from "@/src/lib/riot/adapter";
 import type { DailyStorefrontWorkerDependencies } from "@/src/lib/worker/storefront-worker";
 import {
   buildConfiguredDailyStorefrontWorker,
+  refreshCatalogForDailyRun,
   StorefrontWorkerConfigurationError,
 } from "@/src/lib/worker/storefront-runtime";
 
@@ -108,7 +109,7 @@ function deliveryInput(withEmail: boolean) {
   const skinUuid = "33333333-3333-4333-8333-333333333333";
   return {
     canonicalStorefront: {
-      bundle: null,
+      bundles: [],
       expiresAt: "2026-08-18T00:00:00.000Z",
       nightMarket: null,
       offers: [],
@@ -223,5 +224,55 @@ describe("configured storefront worker runtime", () => {
       emails: deliveryInput(true).emails,
       userId: deliveryInput(true).userId,
     });
+  });
+});
+
+describe("daily catalog refresh", () => {
+  const catalog = {
+    skinChromas: [],
+    skinLevels: [],
+    skins: [],
+    weapons: [],
+  };
+  const tiers = { contentTiers: [] };
+
+  it("syncs the freshly fetched catalog into the database", async () => {
+    const sync = vi.fn().mockResolvedValue({});
+
+    await expect(
+      refreshCatalogForDailyRun(mocks.admin as never, {
+        fetchCatalog: async () => catalog,
+        fetchContentTiers: async () => tiers,
+        sync,
+      }),
+    ).resolves.toBe(true);
+    expect(sync).toHaveBeenCalledWith(mocks.admin, catalog, tiers);
+  });
+
+  it("keeps the existing catalog when valorant-api cannot be read", async () => {
+    const sync = vi.fn();
+
+    await expect(
+      refreshCatalogForDailyRun(mocks.admin as never, {
+        fetchCatalog: async () => {
+          throw new Error("Valorant catalog request failed with HTTP 503.");
+        },
+        fetchContentTiers: async () => tiers,
+        sync,
+      }),
+    ).resolves.toBe(false);
+    expect(sync).not.toHaveBeenCalled();
+  });
+
+  it("reports a failed write instead of throwing into the daily run", async () => {
+    await expect(
+      refreshCatalogForDailyRun(mocks.admin as never, {
+        fetchCatalog: async () => catalog,
+        fetchContentTiers: async () => tiers,
+        sync: async () => {
+          throw new Error("Catalog sync failed while writing skins.");
+        },
+      }),
+    ).resolves.toBe(false);
   });
 });

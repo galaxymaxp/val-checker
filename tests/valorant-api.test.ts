@@ -267,6 +267,80 @@ describe("valorant-api catalog boundary", () => {
     );
   });
 
+  it("files the Warden (patch 13.06) under rifles with its skins", () => {
+    // Trimmed from the live valorant-api record. The Warden is the first new
+    // gun since the catalog sync was written; it must land as an ordinary
+    // rifle, not trip the unknown-category guard above.
+    const wardenUuid = "8db0a1bf-4a50-832a-4566-faaaa6d250ca";
+    const galleriaWardenUuid = "7a6c65d8-4439-cf7b-1138-e2883f53bff8";
+    const snapshot = parseValorantCatalogPayload({
+      data: [
+        {
+          category: "EEquippableCategory::Rifle",
+          defaultSkinUuid: "61d99a36-4033-0fa9-2c94-71aaf901e120",
+          displayIcon: `https://media.valorant-api.com/weapons/${wardenUuid}/displayicon.png`,
+          displayName: "Warden",
+          shopData: { category: "Rifles", categoryText: "Rifles", cost: 2900 },
+          skins: [
+            {
+              chromas: [
+                {
+                  displayIcon: "https://media.valorant-api.com/weaponskinchromas/deb6d1b0-4a31-ba38-a1f1-f8965af2aee3/displayicon.png",
+                  displayName: "Galleria Warden",
+                  fullRender: "https://media.valorant-api.com/weaponskinchromas/deb6d1b0-4a31-ba38-a1f1-f8965af2aee3/fullrender.png",
+                  streamedVideo: null,
+                  swatch: null,
+                  uuid: "deb6d1b0-4a31-ba38-a1f1-f8965af2aee3",
+                },
+              ],
+              contentTierUuid: "12683d76-48d7-84a3-4e09-6985794f0445",
+              displayIcon: `https://media.valorant-api.com/weaponskins/${galleriaWardenUuid}/displayicon.png`,
+              displayName: "Galleria Warden",
+              levels: [
+                {
+                  displayIcon: "https://media.valorant-api.com/weaponskinlevels/3cda025f-468b-3a1d-8936-b1b26d7c8fe5/displayicon.png",
+                  displayName: "Galleria Warden",
+                  levelItem: null,
+                  streamedVideo: null,
+                  uuid: "3cda025f-468b-3a1d-8936-b1b26d7c8fe5",
+                },
+              ],
+              themeUuid: "14a4d891-4db3-ad2d-8cd9-01afb22ca6c8",
+              uuid: galleriaWardenUuid,
+              wallpaper: null,
+            },
+          ],
+          uuid: wardenUuid,
+        },
+      ],
+      status: 200,
+    });
+
+    expect(snapshot.weapons).toEqual([
+      expect.objectContaining({
+        category: "Rifle",
+        display_name: "Warden",
+        inventory_label: "RIFLES",
+        shop_category: "Rifles",
+        weapon_uuid: wardenUuid,
+      }),
+    ]);
+    expect(snapshot.skins).toEqual([
+      expect.objectContaining({
+        display_name: "Galleria Warden",
+        skin_uuid: galleriaWardenUuid,
+        weapon_uuid: wardenUuid,
+      }),
+    ]);
+    // The level id is what a storefront offer carries.
+    expect(snapshot.skinLevels).toEqual([
+      expect.objectContaining({
+        level_uuid: "3cda025f-468b-3a1d-8936-b1b26d7c8fe5",
+        skin_uuid: galleriaWardenUuid,
+      }),
+    ]);
+  });
+
   it("validates mocked fetch responses before returning rows", async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify(fixture), {

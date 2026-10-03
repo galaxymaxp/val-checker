@@ -1,5 +1,12 @@
 import "server-only";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { syncCatalog } from "@/src/lib/catalog/sync";
+import {
+  fetchValorantCatalog,
+  fetchValorantContentTiers,
+} from "@/src/lib/catalog/valorant-api";
 import {
   createStorefrontEmailDeliveryService,
   ResendEmailProvider,
@@ -22,6 +29,7 @@ import {
   DailyStorefrontWorker,
   type StorefrontRefreshTrigger,
 } from "@/src/lib/worker/storefront-worker";
+import type { Database } from "@/src/types/database";
 
 export type ConfiguredStorefrontWorkerOptions = {
   readonly connectionId?: string;
@@ -147,7 +155,49 @@ export async function buildConfiguredDailyStorefrontWorker(
   });
 }
 
+type CatalogRefreshDependencies = {
+  readonly fetchCatalog?: typeof fetchValorantCatalog;
+  readonly fetchContentTiers?: typeof fetchValorantContentTiers;
+  readonly sync?: typeof syncCatalog;
+};
+
+/**
+ * Brings the weapon catalog up to date before the daily checks. A storefront
+ * offering a skin the catalog has never seen cannot be resolved, so when Riot
+ * ships new content (a new weapon such as the Warden, or a new skin line) the
+ * first shop to carry it would otherwise fail enrichment and skip that
+ * account's wishlist alerts until someone ran the sync by hand.
+ *
+ * Best effort: valorant-api being down or changing shape must not cost anyone
+ * their daily check, and the previous catalog is still the best one available.
+ */
+export async function refreshCatalogForDailyRun(
+  supabase: SupabaseClient<Database>,
+  dependencies: CatalogRefreshDependencies = {},
+): Promise<boolean> {
+  const fetchCatalog = dependencies.fetchCatalog ?? fetchValorantCatalog;
+  const fetchContentTiers =
+    dependencies.fetchContentTiers ?? fetchValorantContentTiers;
+  const sync = dependencies.sync ?? syncCatalog;
+
+  try {
+    const [snapshot, tierSnapshot] = await Promise.all([
+      fetchCatalog(),
+      fetchContentTiers(),
+    ]);
+    await sync(supabase, snapshot, tierSnapshot);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function runConfiguredDailyStorefrontCron() {
+  // Catalog first: the worker resolves today's offers against it.
+  const catalogSynced = await refreshCatalogForDailyRun(
+    createAdminSupabaseClient(),
+  );
   const worker = await buildConfiguredDailyStorefrontWorker({ trigger: "cron" });
-  return worker.run();
+  const summary = await worker.run();
+  return { ...summary, catalogSynced };
 }
