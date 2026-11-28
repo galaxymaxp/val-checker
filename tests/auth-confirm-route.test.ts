@@ -151,4 +151,40 @@ describe("magic-link confirmation route", () => {
     );
     expect(deliverPendingAccountCreationNotification).not.toHaveBeenCalled();
   });
+
+  describe("behind Cloud Run, where request.url is the bind address", () => {
+    const cloudRunHeaders = {
+      host: "val-checker-167076683333.asia-southeast1.run.app",
+      "x-forwarded-proto": "https",
+    };
+
+    it("redirects a signed-in user to the public origin", async () => {
+      exchangeCodeForSession.mockResolvedValue({ error: null });
+      const { GET } = await import("@/app/auth/confirm/route");
+      const response = await GET(
+        new NextRequest("http://0.0.0.0:8080/auth/confirm?code=pkce-code", {
+          headers: cloudRunHeaders,
+        }),
+      );
+
+      expect(response.headers.get("location")).toBe(
+        "https://val-checker-167076683333.asia-southeast1.run.app/dashboard",
+      );
+    });
+
+    it("sends a failed link back to sign-in on the public origin", async () => {
+      verifyOtp.mockResolvedValue({ error: new Error("expired") });
+      const { GET } = await import("@/app/auth/confirm/route");
+      const response = await GET(
+        new NextRequest(
+          "http://0.0.0.0:8080/auth/confirm?token_hash=expired&type=email",
+          { headers: cloudRunHeaders },
+        ),
+      );
+
+      expect(response.headers.get("location")).toBe(
+        "https://val-checker-167076683333.asia-southeast1.run.app/sign-in?error=invalid_or_expired_link",
+      );
+    });
+  });
 });

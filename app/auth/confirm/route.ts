@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 
+import { publicUrl } from "@/src/lib/http/public-url";
 import { deliverPendingAccountCreationNotification } from "@/src/lib/notifications/account-created";
 import { getPublicSupabaseConfig } from "@/src/lib/supabase/public-env";
 
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
   // actually returns. Writing them through next/headers is silently dropped on
   // a redirect, which produced a sign-in loop: Supabase created the session but
   // the browser never received it.
-  const response = NextResponse.redirect(new URL(next, request.url));
+  const response = NextResponse.redirect(publicUrl(next, request));
   const { key, url } = getPublicSupabaseConfig();
   const supabase = createServerClient(url, key, {
     cookies: {
@@ -89,7 +90,7 @@ export async function GET(request: NextRequest) {
     return response;
   }
 
-  const signInUrl = new URL("/sign-in", request.url);
+  const signInUrl = publicUrl("/sign-in", request);
   signInUrl.searchParams.set("error", "invalid_or_expired_link");
   return NextResponse.redirect(signInUrl);
 }
