@@ -6,7 +6,7 @@ import { inflateRawSync } from "node:zlib";
 import { beforeAll, describe, expect, it } from "vitest";
 
 // @ts-expect-error -- plain build script, typed by its usage here.
-import { ROOT_FOLDER, buildExtension } from "../scripts/build-extension.mjs";
+import { APP_ORIGIN, ORIGIN_TOKEN, ROOT_FOLDER, buildExtension } from "../scripts/build-extension.mjs";
 import {
   BROWSER_ORDER,
   BROWSER_PROFILES,
@@ -177,6 +177,29 @@ describe("extension build", () => {
             `public/downloads is stale for ${filename} (${name}): run pnpm run extension:build and commit the archives`,
           ).toBe(fresh);
         }
+      }
+    }
+  });
+
+  it("points every packaged file at the hosted app origin", async () => {
+    expect(APP_ORIGIN).toMatch(/^https:\/\/[a-z0-9.-]+$/);
+    for (const build of ["chromium", "firefox"]) {
+      const manifest = JSON.parse(
+        await readFile(join(distRoot, build, "manifest.json"), "utf8"),
+      );
+      expect(manifest.host_permissions).toContain(`${APP_ORIGIN}/*`);
+      expect(manifest.content_scripts[0].matches).toEqual([`${APP_ORIGIN}/*`]);
+
+      const background = await readFile(
+        join(distRoot, build, "background.js"),
+        "utf8",
+      );
+      expect(background).toContain(`const APP_ORIGIN = "${APP_ORIGIN}";`);
+
+      for (const name of await readdir(join(distRoot, build))) {
+        const text = await readFile(join(distRoot, build, name), "utf8");
+        expect(text).not.toContain(ORIGIN_TOKEN);
+        expect(text).not.toContain("vercel.app");
       }
     }
   });

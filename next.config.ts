@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Cloud Run runs the self-contained server from .next/standalone
+  // (infra/cloud-run/Dockerfile).
+  output: "standalone",
   // The dev server prints every Server Action invocation together with its
   // serialised arguments. connectRiotCredentials takes the Riot password as an
   // argument, so that logging writes the plaintext credential to the terminal —

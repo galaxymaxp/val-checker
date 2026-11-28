@@ -48,7 +48,7 @@ cron invokes that worker. These reusable pieces remain intact.
 
 ```text
 user browser
-  -> authenticated Vercel route (sin1)
+  -> authenticated Cloud Run web route (asia-southeast1)
   -> owner-bound Supabase control row (Tokyo)
   -> CloudBrowserService HTTP boundary
   -> isolated Chromium service (Singapore)
@@ -88,14 +88,15 @@ Sessions expire after eight minutes and can be consumed once.
 
 ## Hosting and regions
 
-Vercel remains the web/function control plane and is pinned to one `sin1`
-region. The existing `/api/cron/storefront` schedule remains `5 0 * * *`.
-Supabase stays in `ap-northeast-1` (Tokyo).
+The web app runs on Cloud Run as the service `val-checker` in
+`asia-southeast1` (Singapore); see `infra/cloud-run/README.md`. It moved there
+from Vercel `sin1` on 2026-11-28. Cloud Scheduler job `val-checker-storefront`
+calls `/api/cron/storefront` on the existing `5 0 * * *` UTC schedule with the
+`CRON_SECRET` bearer header. Supabase stays in `ap-northeast-1` (Tokyo).
 
-Vercel Functions are not the browser host: an interactive Chromium session
-needs a long-lived bidirectional transport, while Vercel Functions cannot act
-as WebSocket servers and function duration/bundle constraints make lifecycle
-ownership brittle. The canary data plane targets Cloud Run
+The web service is not the browser host: an interactive Chromium session needs
+a long-lived bidirectional transport with its own lifecycle and resource
+bounds, so it stays a separate service. The canary data plane targets Cloud Run
 `asia-southeast1` (Singapore), with 2 GiB memory, one vCPU, ten-minute request
 timeout, and `max-instances=1`. See `cloud-browser/README.md` for the exact
 command. Single-instance routing is required by the prototype's in-memory map.
@@ -129,16 +130,16 @@ cannot see the password.
 2. Deploy `cloud-browser/` to Cloud Run `asia-southeast1` with the documented
    single-instance settings and secrets. Confirm health without recording a
    viewer URL.
-3. Configure the Vercel preview deployment with the browser HTTPS origin/API
-   key and `RIOT_CLOUD_CONNECT_ENABLED=true`. Confirm the deployment runs in
-   `sin1` and Supabase remains Tokyo.
+3. Configure a tagged no-traffic Cloud Run revision of `val-checker` with the
+   browser HTTPS origin/API key and `RIOT_CLOUD_CONNECT_ENABLED=true`. Confirm
+   it runs in `asia-southeast1` and Supabase remains Tokyo.
 4. From iPhone Safari, Android Chrome, and a desktop browser, verify touch,
    scaling, soft/hardware keyboard, reconnect behavior, MFA, and CAPTCHA when
    Riot presents them. Never capture screens or input in logs.
 5. Verify safe control metadata: login observed, MFA/CAPTCHA booleans,
    validation/storefront success, consumed timestamp, and destroyed timestamp.
    Confirm no secrets appear in browser network responses, database rows,
-   Vercel/Cloud Run logs, or telemetry.
+   Cloud Run logs, or telemetry.
 6. Confirm the resolved PUUID/Riot ID/region and personalized storefront, and
    confirm the browser service no longer has the session.
 7. Launch/play Riot normally from the Philippines. After a meaningful delay
@@ -155,8 +156,8 @@ cannot see the password.
 
 ## Cost and residual risk
 
-The Vercel side stays compatible with Hobby: one function region and the
-existing daily cron; no multi-region or Pro-only configuration is introduced.
+The web side is one Cloud Run service with zero minimum instances and at most
+two, plus one daily Cloud Scheduler job; no multi-region setup is introduced.
 Cloud Run has a free tier, but active WebSocket/CPU/memory time and Singapore
 egress can incur charges, so configure billing alerts and keep the feature off
 by default. `max-instances=1` caps cost but also creates a single

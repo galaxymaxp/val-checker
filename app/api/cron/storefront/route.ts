@@ -29,7 +29,7 @@ export async function GET(request: Request): Promise<Response> {
       "@/src/lib/worker/storefront-runtime"
     );
     const summary = await runConfiguredDailyStorefrontCron();
-    // Keep Vercel logs and the route response aggregate-only. Per-account
+    // Keep Cloud Run logs and the route response aggregate-only. Per-account
     // sanitized results are persisted in riot_run_logs and remain available to
     // internal/manual callers without putting connection ids in platform logs.
     const diagnostic = {

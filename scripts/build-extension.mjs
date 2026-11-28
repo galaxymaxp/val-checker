@@ -35,6 +35,20 @@ const downloadDir = join(repoRoot, "public", "downloads");
 export const ROOT_FOLDER = "UNZIP ME";
 
 /**
+ * The hosted VAL Checker origin the extension talks to. This is the only
+ * place it is written down: `manifests/base.json` and `src/background.js`
+ * carry ORIGIN_TOKEN, and the build replaces it in every packaged file.
+ * Changing it means a new extension build that users must reinstall.
+ */
+export const APP_ORIGIN =
+  "https://val-checker-167076683333.asia-southeast1.run.app";
+export const ORIGIN_TOKEN = "__VAL_CHECKER_APP_ORIGIN__";
+
+function withOrigin(text) {
+  return text.replaceAll(ORIGIN_TOKEN, APP_ORIGIN);
+}
+
+/**
  * Chrome, Edge, Brave, Opera, and Opera GX all install the chromium build.
  * Firefox needs its own build because Manifest V3 background pages and
  * `browser_specific_settings` differ from Chromium.
@@ -177,7 +191,9 @@ function zip(entries) {
 }
 
 export async function buildExtension() {
-  const base = JSON.parse(await readFile(join(manifestDir, "base.json"), "utf8"));
+  const base = JSON.parse(
+    withOrigin(await readFile(join(manifestDir, "base.json"), "utf8")),
+  );
   const sourceNames = (await readdir(sourceDir)).filter((name) =>
     name.endsWith(".js"),
   );
@@ -186,7 +202,7 @@ export async function buildExtension() {
       // Normalise to LF so the archives are identical whether the checkout
       // converted line endings (Windows autocrlf) or not.
       data: Buffer.from(
-        (await readFile(join(sourceDir, name), "utf8")).replaceAll(
+        withOrigin(await readFile(join(sourceDir, name), "utf8")).replaceAll(
           "\r\n",
           "\n",
         ),
@@ -220,6 +236,11 @@ export async function buildExtension() {
       `${JSON.stringify(manifest, null, 2)}\n`,
       "utf8",
     );
+    for (const file of [manifestJson, ...sources.map(({ data }) => data)]) {
+      if (file.includes(ORIGIN_TOKEN)) {
+        throw new Error(`${target.name} build still contains ${ORIGIN_TOKEN}`);
+      }
+    }
     await writeFile(join(targetDir, "manifest.json"), manifestJson);
     for (const source of sources) {
       await writeFile(join(targetDir, source.name), source.data);

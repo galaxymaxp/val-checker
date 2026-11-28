@@ -32,18 +32,18 @@ describe("private Riot browser extension", () => {
   it("keeps permissions and page access narrowly scoped for both builds", async () => {
     const base = await manifest("base.json");
 
-    expect(base.version).toBe("1.2.0");
+    expect(base.version).toBe("1.3.0");
     expect(base.permissions).toEqual(["alarms", "cookies", "storage"]);
     expect(base.permissions).not.toContain("tabs");
     expect(base.host_permissions).not.toContain("<all_urls>");
-    expect(base.host_permissions).toContain(
-      "https://val-checker-three.vercel.app/*",
-    );
+    // The build swaps the token for APP_ORIGIN; extension-build.test.ts
+    // checks the packaged manifests carry the real origin.
+    expect(base.host_permissions).toContain("__VAL_CHECKER_APP_ORIGIN__/*");
     expect(base.host_permissions).toContain("https://playvalorant.com/*");
     expect(base.content_scripts).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          matches: ["https://val-checker-three.vercel.app/*"],
+          matches: ["__VAL_CHECKER_APP_ORIGIN__/*"],
         }),
         expect.objectContaining({
           js: ["riot-callback.js"],

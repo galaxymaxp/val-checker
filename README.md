@@ -82,7 +82,8 @@ persisted.
 - Docker Desktop or Podman for local Supabase and integration tests
 - A Supabase project for deployment
 - A Resend account with a verified sending domain for deployment
-- A Vercel project for the production cron deployment
+- A Google Cloud project with Cloud Run, Artifact Registry, Secret Manager,
+  and Cloud Scheduler for production (see `infra/cloud-run/README.md`)
 
 Install the pinned dependencies:
 
@@ -112,7 +113,7 @@ server secret in a `NEXT_PUBLIC_` variable.
 | `RESEND_API_KEY` | Server only | Resend API key used for owner and storefront notifications. |
 | `RESEND_FROM_EMAIL` | Server only | Sender identity on a verified Resend domain. |
 | `VAL_CHECKER_OWNER_EMAIL` | Server only | Recipient for one-time new-account notifications. |
-| `CRON_SECRET` | Server only | Random Vercel cron authentication secret of at least 16 characters. |
+| `CRON_SECRET` | Server only | Random Cloud Scheduler bearer secret of at least 16 characters. |
 
 Configure at least one public Supabase key and one elevated Supabase key. Keep old
 `SESSION_ENCRYPTION_KEY_V<n>` values available while any stored row still uses
@@ -210,18 +211,31 @@ stable PUUID uniqueness, pending reconnect targeting, and supporting indexes.
 
 ## Deployment
 
+Production runs on Google Cloud Run as the service `val-checker` in
+`asia-southeast1` (Singapore), at
+`https://val-checker-167076683333.asia-southeast1.run.app`. Supabase stays in
+`ap-northeast-1` (Tokyo). `infra/cloud-run/README.md` is the release and
+rollback runbook.
+
 1. Reconcile the hosted migration ledger, obtain approval for the reviewed
    forward migration, apply it through the agreed deployment process, and sync
    the public catalog from a trusted server environment.
-2. Configure every required environment variable above in the Vercel project.
-   Environment changes apply only to subsequent deployments.
+2. Store every server-only variable above in Secret Manager and reference it
+   from the Cloud Run service. The `NEXT_PUBLIC_*` values are build arguments
+   of `infra/cloud-run/Dockerfile`, because Next.js inlines them at build time.
 3. Verify the Resend sending domain, set `RESEND_FROM_EMAIL` to an identity on
    that domain, and set `VAL_CHECKER_OWNER_EMAIL` to the site owner's recipient
    address.
-4. Deploy the Next.js application. The committed Vercel cron configuration runs
-   the protected worker route daily at 00:05 UTC. Do not add another scheduler or
+4. Build, push, and deploy the image by digest. The Cloud Scheduler job
+   `val-checker-storefront` calls `GET /api/cron/storefront` daily at 00:05 UTC
+   with `Authorization: Bearer <CRON_SECRET>`. Do not add another scheduler or
    expose that protected cron route as a user action. Manual refresh uses an
    authenticated server action with an exact owned connection ID.
+5. Supabase Auth's Site URL and redirect allow list must include the Cloud Run
+   origin, because sign-in builds `redirectTo` from `window.location.origin`.
+6. The browser extension's hosted origin is `APP_ORIGIN` in
+   `scripts/build-extension.mjs`. Changing the origin means rebuilding with
+   `pnpm run extension:build`, committing the archives, and reinstalling.
 
 `CRON_SECRET` protects the scheduled route, while per-connection automatic and
 per-PUUID manual claims enforce their independent UTC-day limits even if a
@@ -231,7 +245,7 @@ the authenticated owner and connection checks.
 ## Operational visibility
 
 Each daily pass writes one `riot_run_logs` row per account it touches, so a
-dogfood day can be reviewed without reading Vercel logs. Every row records the
+dogfood day can be reviewed without reading Cloud Run logs. Every row records the
 timestamp, trigger (`cron`, `manual`, or `operator`), outcome (`checked`,
 `skipped`, or `failed`), Riot session classification, how many watchlist matches
 were found, and how many emails were actually sent.

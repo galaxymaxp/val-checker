@@ -30,7 +30,7 @@ describe("captured Riot session endpoint", () => {
     const { POST } = await import("@/app/api/desktop/connect/route");
 
     const response = await POST(
-      new Request("https://val-checker-three.vercel.app/api/desktop/connect", {
+      new Request("https://val-checker-167076683333.asia-southeast1.run.app/api/desktop/connect", {
         body: JSON.stringify({
           connectionId,
           jar,
@@ -63,7 +63,7 @@ describe("captured Riot session endpoint", () => {
     consumeCaptureToken.mockResolvedValue(null);
     const { POST } = await import("@/app/api/desktop/connect/route");
     const response = await POST(
-      new Request("https://val-checker-three.vercel.app/api/desktop/connect", {
+      new Request("https://val-checker-167076683333.asia-southeast1.run.app/api/desktop/connect", {
         body: JSON.stringify({ jar: "[]", token: "x".repeat(43) }),
         method: "POST",
       }),

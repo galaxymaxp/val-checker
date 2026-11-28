@@ -2,17 +2,17 @@
   "manifest_version": 3,
   "name": "VAL Checker Riot Connect",
   "description": "Connects a Riot session to VAL Checker after you sign in on Riot's real website.",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "permissions": ["alarms", "cookies", "storage"],
   "host_permissions": [
     "https://auth.riotgames.com/*",
     "https://*.riotgames.com/*",
     "https://playvalorant.com/*",
-    "https://val-checker-three.vercel.app/*"
+    "__VAL_CHECKER_APP_ORIGIN__/*"
   ],
   "content_scripts": [
     {
-      "matches": ["https://val-checker-three.vercel.app/*"],
+      "matches": ["__VAL_CHECKER_APP_ORIGIN__/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     },

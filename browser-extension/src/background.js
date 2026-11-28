@@ -1,7 +1,8 @@
 import { classifyRiotAuthCallback } from "./auth-callback.js";
 import { browserApi, hasRiotHostAccess } from "./browser-api.js";
 
-const APP_ORIGIN = "https://val-checker-three.vercel.app";
+// Replaced with the hosted app origin by scripts/build-extension.mjs.
+const APP_ORIGIN = "__VAL_CHECKER_APP_ORIGIN__";
 const CONNECT_API = `${APP_ORIGIN}/api/desktop/connect`;
 const RIOT_AUTH_URL =
   "https://auth.riotgames.com/authorize" +

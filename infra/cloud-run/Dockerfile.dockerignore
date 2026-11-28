@@ -1,0 +1,25 @@
+# Used by BuildKit for infra/cloud-run/Dockerfile only.
+**/.env*
+**/.git
+**/.vercel
+**/.next
+**/node_modules
+**/*.pem
+**/*.key
+**/*.tsbuildinfo
+**/cookies*.json
+jar_live.json
+storefront_raw.json
+reauth_log.csv
+.claude
+coverage
+desktop
+!desktop/package.json
+cloud-browser
+!cloud-browser/package.json
+browser-extension/dist
+tests
+fixtures
+supabase/.branches
+supabase/.temp
+infra
