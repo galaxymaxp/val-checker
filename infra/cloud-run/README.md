@@ -98,6 +98,23 @@ gcloud scheduler jobs run val-checker-storefront --project=stay-focus-492811 --l
 
 Every run writes rows to `riot_run_logs`.
 
+## Monitoring
+
+The uptime check "VAL Checker Cloud Run public health" requests `/api/health`
+every five minutes from three regions and expects `"status":"ok"`. The alert
+"VAL Checker public site unavailable" emails the owner when two locations fail.
+"VAL Checker scheduled storefront check failed" emails the owner when a Cloud
+Scheduler request to `/api/cron/storefront` gets an HTTP error, at most once
+every 30 minutes. Both use the existing project email channel.
+
+## Email
+
+The Resend account behind `val-checker-resend-api-key` has no verified domain,
+so `RESEND_FROM_EMAIL` is `onboarding@resend.dev`. Resend then delivers only to
+the Resend account's own address. Verify a domain in Resend and switch
+`RESEND_FROM_EMAIL` to an address on it before other users need storefront
+emails.
+
 ## Cost
 
 The project budget "Stay Focused Cloud Run 5 USD monthly cap" covers Cloud Run
