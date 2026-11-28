@@ -106,6 +106,25 @@ addons.mozilla.org, and publish the signed result as
 `val-checker-firefox.xpi`. Only then should the website offer a
 permanent Firefox install.
 
+## Troubleshooting
+
+From 1.4.0 the extension confirms to the page once the Riot tab is loading.
+If that confirmation does not arrive within 15 seconds, the page stops waiting
+and asks the user to reload the extension. Every rejected start also reports a
+reason (`invalid-request`, `wrong-origin`, `permissions-needed`, or
+`open-failed`) instead of being dropped.
+
+The steps of the last start attempt are kept in session storage. To read them,
+open the extension's service worker from the browser's extensions page and run:
+
+```js
+chrome.storage.session.get("riotConnectTrace").then(({ riotConnectTrace }) => console.log(riotConnectTrace))
+```
+
+A healthy attempt lists `received`, `host-access`, `tab-created`, `job-saved`,
+and `riot-opened`. A failed one ends in `rejected:<reason>` with the browser's
+error message. The trace never holds the pairing token, cookies, or Riot URLs.
+
 ## Security boundaries
 
 - No password, MFA, CAPTCHA, keyboard, or mouse access.

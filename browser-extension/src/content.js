@@ -54,6 +54,18 @@ window.addEventListener("message", (event) => {
 });
 
 browserApi.runtime.onMessage.addListener((message) => {
+  if (message?.type === "VAL_CHECKER_RIOT_CONNECT_STARTED") {
+    window.postMessage(
+      {
+        requestId: message.requestId,
+        source: EXTENSION_SOURCE,
+        type: "VAL_CHECKER_RIOT_CONNECT_STARTED",
+      },
+      window.location.origin,
+    );
+    return;
+  }
+
   if (message?.type !== "VAL_CHECKER_RIOT_CONNECT_RESULT") {
     return;
   }

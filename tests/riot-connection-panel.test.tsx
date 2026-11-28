@@ -1,10 +1,13 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { RiotConnectionPanel } from "@/app/dashboard/riot-connection-panel";
+import {
+  RiotConnectionPanel,
+  extensionConfirmsStart,
+} from "@/app/dashboard/riot-connection-panel";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 
@@ -448,6 +451,98 @@ describe("Riot connection consent UI", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "How to connect" })).toBeEnabled();
     window.removeEventListener("message", collectWebMessages);
+  });
+
+  describe("when the extension confirms the Riot tab opened (1.4.0+)", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    async function startWithExtension(version: string) {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      let requestId = "";
+      const collect = (event: MessageEvent) => {
+        if (event.data?.type === "VAL_CHECKER_RIOT_CONNECT_START") {
+          requestId = event.data.payload.requestId;
+        }
+      };
+      window.addEventListener("message", collect);
+      render(
+        <RiotConnectionPanel
+          createCaptureToken={vi
+            .fn()
+            .mockResolvedValue({ ok: true, token: "a".repeat(43) })}
+          initialState="disconnected"
+        />,
+      );
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: {
+            source: "val-checker-extension",
+            type: "VAL_CHECKER_EXTENSION_READY",
+            version,
+          },
+          origin: window.location.origin,
+          source: window,
+        }),
+      );
+      await user.click(screen.getByRole("checkbox"));
+      await user.click(screen.getByRole("button", { name: "Sign in with Riot" }));
+      await waitFor(() => expect(requestId).not.toBe(""));
+      window.removeEventListener("message", collect);
+      return requestId;
+    }
+
+    it("fails fast with a fix when the Riot tab never opens", async () => {
+      await startWithExtension("1.4.0");
+
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "The extension didn’t open Riot sign-in",
+      );
+      expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    });
+
+    it("keeps waiting for Riot once the extension confirms the tab", async () => {
+      const requestId = await startWithExtension("1.4.0");
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: {
+            requestId,
+            source: "val-checker-extension",
+            type: "VAL_CHECKER_RIOT_CONNECT_STARTED",
+          },
+          origin: window.location.origin,
+          source: window,
+        }),
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "Waiting for Riot sign-in",
+      );
+    });
+
+    it("does not expect a confirmation from older extensions", async () => {
+      await startWithExtension("1.3.0");
+
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("recognises which versions confirm", () => {
+      expect(extensionConfirmsStart("1.4.0")).toBe(true);
+      expect(extensionConfirmsStart("1.10.2")).toBe(true);
+      expect(extensionConfirmsStart("2.0.0")).toBe(true);
+      expect(extensionConfirmsStart("1.3.0")).toBe(false);
+      expect(extensionConfirmsStart(undefined)).toBe(false);
+      expect(extensionConfirmsStart("beta")).toBe(false);
+    });
   });
 
   it("makes web sign-in primary and cookie JSON an explicit fallback", async () => {

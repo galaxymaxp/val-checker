@@ -11,6 +11,14 @@ const RIOT_AUTH_URL =
   "&response_type=token%20id_token&nonce=1&scope=account%20openid";
 const JOB_TTL_MS = 5 * 60 * 1000;
 const JOBS_KEY = "riotConnectJobs";
+// The last start attempt's steps, so a stalled attempt can be diagnosed by
+// reading session storage from the service worker's DevTools. Holds step
+// names and browser error messages only: never the pairing token, cookies, or
+// Riot URLs.
+const TRACE_KEY = "riotConnectTrace";
+// Browser calls that should answer at once. A call that never settles must
+// not leave the user waiting on a Riot tab that will never open.
+const BROWSER_CALL_TIMEOUT_MS = 10_000;
 const ALARM_PREFIX = "riot-connect:";
 const SESSION_PROOF_COOKIE_NAMES = new Set([
   "ssid",
@@ -206,45 +214,123 @@ async function handleRiotCallback(tabId, outcome) {
   }
 }
 
+function withTimeout(promise, step) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`${step} did not answer`)),
+        BROWSER_CALL_TIMEOUT_MS,
+      );
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+async function trace(requestId, step, detail) {
+  try {
+    const stored = await browserApi.storage.session.get(TRACE_KEY);
+    const current = stored[TRACE_KEY];
+    const steps =
+      isRecord(current) && current.request === requestId.slice(0, 8)
+        ? current.steps
+        : [];
+    await browserApi.storage.session.set({
+      [TRACE_KEY]: {
+        request: requestId.slice(0, 8),
+        steps: [
+          ...steps,
+          detail === undefined
+            ? { at: Date.now(), step }
+            : { at: Date.now(), detail: String(detail).slice(0, 200), step },
+        ],
+      },
+    });
+  } catch {
+    // Tracing is diagnostic only and must never block a connection.
+  }
+}
+
+async function notifyStarted(originTabId, requestId) {
+  try {
+    await browserApi.tabs.sendMessage(originTabId, {
+      requestId,
+      type: "VAL_CHECKER_RIOT_CONNECT_STARTED",
+    });
+  } catch {
+    // The page also times out on its own if this acknowledgement is lost.
+  }
+}
+
 async function startConnect(payload, sender) {
+  const originTabId = sender.tab?.id;
+  const requestId = isRecord(payload) ? payload.requestId : undefined;
+  // Every early exit reports a reason. A silent return leaves the page waiting
+  // for a Riot tab that never opens, with nothing to act on.
+  const reject = async (reason, detail) => {
+    if (typeof requestId === "string") {
+      await trace(requestId, `rejected:${reason}`, detail);
+    }
+    if (originTabId !== undefined && typeof requestId === "string") {
+      await notifyResult({ originTabId }, requestId, false, reason);
+    }
+  };
+
+  if (!validStartPayload(payload)) {
+    await reject("invalid-request");
+    return;
+  }
   if (
-    !validStartPayload(payload) ||
-    sender.tab?.id === undefined ||
+    originTabId === undefined ||
     sender.tab.url === undefined ||
     !sender.tab.url.startsWith(`${APP_ORIGIN}/`)
   ) {
+    await reject("wrong-origin");
     return;
   }
+  await trace(requestId, "received");
 
   // Firefox can install the add-on without granting the Riot host permissions.
   // Opening the Riot tab without them would sign the user in and then fail at
   // capture, so the request stops here with an actionable reason instead.
-  if (!(await hasRiotHostAccess())) {
-    await notifyResult(
-      { originTabId: sender.tab.id },
-      payload.requestId,
-      false,
-      "permissions-needed",
-    );
+  let hostAccess;
+  try {
+    hostAccess = await withTimeout(hasRiotHostAccess(), "permissions.contains");
+  } catch (error) {
+    await reject("open-failed", error instanceof Error ? error.message : error);
     return;
   }
+  if (!hostAccess) {
+    await reject("permissions-needed");
+    return;
+  }
+  await trace(requestId, "host-access");
 
   // Create the tab before navigating so the owner-bound job exists even when
-  // an existing Riot session redirects to the callback immediately.
-  const riotTab = await browserApi.tabs.create({
-    active: true,
-    openerTabId: sender.tab.id,
-    url: "about:blank",
-  });
-  if (riotTab.id === undefined) {
-    await notifyResult(
-      { originTabId: sender.tab.id },
-      payload.requestId,
-      false,
-      "open-failed",
+  // an existing Riot session redirects to the callback immediately. The
+  // window is named explicitly: a worker's default window is the last focused
+  // one, which can be another window than the page's, and an opener must share
+  // the new tab's window.
+  let riotTab;
+  try {
+    riotTab = await withTimeout(
+      browserApi.tabs.create({
+        active: true,
+        openerTabId: originTabId,
+        url: "about:blank",
+        windowId: sender.tab.windowId,
+      }),
+      "tabs.create",
     );
+  } catch (error) {
+    await reject("open-failed", error instanceof Error ? error.message : error);
     return;
   }
+  if (riotTab.id === undefined) {
+    await reject("open-failed", "tab has no id");
+    return;
+  }
+  await trace(requestId, "tab-created");
 
   const jobs = await readJobs();
   jobs[payload.requestId] = {
@@ -261,9 +347,16 @@ async function startConnect(payload, sender) {
     delayInMinutes: JOB_TTL_MS / 60_000,
   });
 
+  await trace(requestId, "job-saved");
+
   try {
     await browserApi.tabs.update(riotTab.id, { url: RIOT_AUTH_URL });
-  } catch {
+  } catch (error) {
+    await trace(
+      requestId,
+      "rejected:open-failed",
+      error instanceof Error ? error.message : error,
+    );
     await finishJob(
       payload.requestId,
       jobs[payload.requestId],
@@ -271,16 +364,24 @@ async function startConnect(payload, sender) {
       false,
       "open-failed",
     );
+    return;
   }
+  await trace(requestId, "riot-opened");
+  await notifyStarted(originTabId, requestId);
 }
 
 browserApi.runtime.onMessage.addListener((message, sender) => {
   if (message?.type === "VAL_CHECKER_RIOT_CONNECT_START") {
-    void startConnect(message.payload, sender).catch(async () => {
+    void startConnect(message.payload, sender).catch(async (error) => {
       if (
         validStartPayload(message.payload) &&
         sender.tab?.id !== undefined
       ) {
+        await trace(
+          message.payload.requestId,
+          "rejected:open-failed",
+          error instanceof Error ? error.message : error,
+        );
         await notifyResult(
           { originTabId: sender.tab.id },
           message.payload.requestId,

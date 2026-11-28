@@ -53,6 +53,19 @@ const EXTENSION_MESSAGE_SOURCE = "val-checker-extension";
 
 type ExtensionState = "checking" | "missing" | "ready";
 const EXTENSION_REQUEST_TIMEOUT_MS = 5 * 60 * 1_000 + 5_000;
+// From 1.4.0 the extension confirms once the Riot tab is loading. Without that
+// confirmation the attempt fails fast instead of waiting the full five minutes.
+const EXTENSION_START_TIMEOUT_MS = 15_000;
+
+export function extensionConfirmsStart(version: unknown): boolean {
+  if (typeof version !== "string") return false;
+  const [major, minor] = version.split(".").map(Number);
+  return (
+    Number.isInteger(major) &&
+    Number.isInteger(minor) &&
+    (major > 1 || (major === 1 && minor >= 4))
+  );
+}
 
 function extensionFailureMessage(reason: unknown): string {
   switch (reason) {
@@ -70,6 +83,12 @@ function extensionFailureMessage(reason: unknown): string {
       return "The Riot sign-in tab could not be opened. Check the extension and try again.";
     case "connect-failed":
       return "Riot signed in, but VAL Checker couldn’t save the account. Please try again.";
+    case "invalid-request":
+      return "The extension didn’t accept this sign-in request. Reload this page and try again.";
+    case "wrong-origin":
+      return "This extension is set up for a different VAL Checker address. Download and install the current extension.";
+    case "not-started":
+      return "The extension didn’t open Riot sign-in. Reload the extension on your browser’s extensions page, then try again.";
     default:
       return "The Riot session could not be connected. Please try again.";
   }
@@ -127,6 +146,8 @@ function RiotConnectionPanelState({
         : "Download and unzip the extension first.";
   const activeExtensionRequest = useRef<string | null>(null);
   const extensionRequestTimer = useRef<number | null>(null);
+  const extensionStartTimer = useRef<number | null>(null);
+  const extensionVersion = useRef<unknown>(undefined);
   const extensionDownloadRef = useRef<HTMLAnchorElement>(null);
 
   const hasConnectMethod =
@@ -169,7 +190,19 @@ function RiotConnectionPanelState({
 
       if (event.data.type === "VAL_CHECKER_EXTENSION_READY") {
         window.clearTimeout(detectionTimer);
+        extensionVersion.current = event.data.version;
         setExtensionState("ready");
+        return;
+      }
+
+      if (
+        event.data.type === "VAL_CHECKER_RIOT_CONNECT_STARTED" &&
+        event.data.requestId === activeExtensionRequest.current
+      ) {
+        if (extensionStartTimer.current !== null) {
+          window.clearTimeout(extensionStartTimer.current);
+          extensionStartTimer.current = null;
+        }
         return;
       }
 
@@ -181,6 +214,10 @@ function RiotConnectionPanelState({
       }
 
       activeExtensionRequest.current = null;
+      if (extensionStartTimer.current !== null) {
+        window.clearTimeout(extensionStartTimer.current);
+        extensionStartTimer.current = null;
+      }
       if (extensionRequestTimer.current !== null) {
         window.clearTimeout(extensionRequestTimer.current);
         extensionRequestTimer.current = null;
@@ -216,6 +253,9 @@ function RiotConnectionPanelState({
       window.clearTimeout(detectionTimer);
       if (extensionRequestTimer.current !== null) {
         window.clearTimeout(extensionRequestTimer.current);
+      }
+      if (extensionStartTimer.current !== null) {
+        window.clearTimeout(extensionStartTimer.current);
       }
       window.removeEventListener("message", onExtensionMessage);
     };
@@ -393,6 +433,21 @@ function RiotConnectionPanelState({
         setExtensionAttemptFailed(true);
         setError("Riot sign-in wasn’t detected. Try again or open How to connect.");
       }, EXTENSION_REQUEST_TIMEOUT_MS);
+      if (extensionConfirmsStart(extensionVersion.current)) {
+        extensionStartTimer.current = window.setTimeout(() => {
+          extensionStartTimer.current = null;
+          if (activeExtensionRequest.current !== requestId) return;
+          activeExtensionRequest.current = null;
+          if (extensionRequestTimer.current !== null) {
+            window.clearTimeout(extensionRequestTimer.current);
+            extensionRequestTimer.current = null;
+          }
+          setIsPending(false);
+          setIsExtensionPending(false);
+          setExtensionAttemptFailed(true);
+          setError(extensionFailureMessage("not-started"));
+        }, EXTENSION_START_TIMEOUT_MS);
+      }
 
       window.postMessage(
         {

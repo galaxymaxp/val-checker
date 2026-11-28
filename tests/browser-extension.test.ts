@@ -32,7 +32,7 @@ describe("private Riot browser extension", () => {
   it("keeps permissions and page access narrowly scoped for both builds", async () => {
     const base = await manifest("base.json");
 
-    expect(base.version).toBe("1.3.0");
+    expect(base.version).toBe("1.4.0");
     expect(base.permissions).toEqual(["alarms", "cookies", "storage"]);
     expect(base.permissions).not.toContain("tabs");
     expect(base.host_permissions).not.toContain("<all_urls>");
@@ -165,7 +165,7 @@ describe("private Riot browser extension", () => {
       "utf8",
     );
 
-    const check = background.indexOf("await hasRiotHostAccess()");
+    const check = background.indexOf("hasRiotHostAccess()");
     const tabCreate = background.indexOf("browserApi.tabs.create");
     expect(check).toBeGreaterThan(-1);
     expect(check).toBeLessThan(tabCreate);
