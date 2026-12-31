@@ -8,6 +8,10 @@ function Tabs() {
 
   return (
     <NativeTabs minimizeBehavior="onScrollDown" tintColor={palette.tint}>
+      <NativeTabs.Trigger name="store">
+        <NativeTabs.Trigger.Icon sf={{ default: 'cart', selected: 'cart.fill' }} />
+        <NativeTabs.Trigger.Label>Store</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="watchlist">
         <NativeTabs.Trigger.Icon sf={{ default: 'star', selected: 'star.fill' }} />
         <NativeTabs.Trigger.Label>Watchlist</NativeTabs.Trigger.Label>

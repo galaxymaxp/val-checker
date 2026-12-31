@@ -12,7 +12,7 @@ import { useWatchlist } from '@/lib/watchlist-store';
 
 /**
  * One skin: its art, its variants, and the Watch button. Shared by the
- * Collection, Watchlist and Search stacks so each keeps its own back stack.
+ * Store, Collection, Watchlist and Search stacks so each keeps its own back stack.
  */
 export default function SkinDetailScreen() {
   const { skinUuid } = useLocalSearchParams<{ skinUuid: string }>();

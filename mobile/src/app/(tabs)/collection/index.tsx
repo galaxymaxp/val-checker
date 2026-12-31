@@ -2,7 +2,6 @@ import { Image } from 'expo-image';
 import { Link, Stack } from 'expo-router';
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -11,6 +10,7 @@ import {
 } from 'react-native';
 
 import { useAccountMenu } from '@/components/account-menu';
+import { CardPressable } from '@/components/card-pressable';
 import { ErrorState, Loading } from '@/components/states';
 import { useAsync } from '@/hooks/use-async';
 import { loadWeapons, type Weapon } from '@/lib/catalog';
@@ -63,11 +63,11 @@ function WeaponCard({ weapon }: { readonly weapon: Weapon }) {
     <Link
       asChild
       href={{ params: { weaponUuid: weapon.weaponUuid }, pathname: '/collection/weapon/[weaponUuid]' }}>
-      <Pressable
+      <CardPressable
         accessibilityHint="Shows this weapon's skins"
         accessibilityLabel={weapon.displayName}
         accessibilityRole="button"
-        style={({ pressed }) => [styles.card, pressed && styles.pressed]}>
+        style={styles.card}>
         <View style={styles.art}>
           {weapon.displayIcon ? (
             <Image
@@ -81,7 +81,7 @@ function WeaponCard({ weapon }: { readonly weapon: Weapon }) {
         <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.name}>
           {weapon.displayName}
         </Text>
-      </Pressable>
+      </CardPressable>
     </Link>
   );
 }
@@ -102,5 +102,4 @@ const styles = StyleSheet.create({
   cell: { padding: 4 },
   content: { paddingBottom: 32, paddingHorizontal: 12 },
   name: { color: palette.text, fontSize: 12, fontWeight: '600' },
-  pressed: { opacity: 0.7 },
 });

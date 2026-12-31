@@ -7,7 +7,9 @@ sends the emails. This app never sees Riot session material.
 
 ## What it does
 
-- **Watchlist:** the skins the selected Riot account watches. The app opens here.
+- **Store:** the selected Riot account's daily offers, the bundles on sale and
+  the Night Market while one is running. The app opens here.
+- **Watchlist:** the skins the selected Riot account watches.
 - **Collection:** every weapon in the in-game order, then that weapon's skins.
 - **Skin:** large art, tier, chroma variants and a Watch button.
 - **Search:** the iOS search tab, by skin name.
@@ -28,9 +30,9 @@ in its own current style: Liquid Glass on iOS 26 and the iOS 27 look on iOS 27.
 | Catalog | Supabase tables `weapons`, `skins`, `skin_chromas`, `content_tiers`, under the existing "catalog readable" RLS |
 | Watchlist | Supabase table `watchlist`, under the existing "own watchlist" RLS, scoped by `connection_id` like the website |
 | Riot accounts | Website route `GET /api/mobile/riot-accounts` with the Supabase access token |
+| Store | Website route `GET /api/mobile/store`, the last store the website recorded; it never contacts Riot |
 
-The route and the sign-in code in the email live on the
-`mobile-riot-accounts-api` branch. The app needs both deployed.
+The app needs both routes, and the sign-in code in the email, deployed.
 
 ## Run it on an iPhone
 

@@ -1,4 +1,4 @@
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -23,10 +23,21 @@ const theme = {
 function RootStack() {
   const { loading, session } = useSession();
   const signedIn = Boolean(session);
+  const pathname = usePathname();
+  const router = useRouter();
+  const home = config === null ? '/setup' : signedIn ? '/store' : '/sign-in';
 
   useEffect(() => {
     if (!loading) void SplashScreen.hideAsync();
   }, [loading]);
+
+  // Signing in or out removes the current screen, which leaves the blank index.
+  // A redirect inside index runs before the guards below have let the next
+  // screen in, so it goes nowhere and the app stays black. This effect belongs
+  // to the guards' parent, so it runs after them.
+  useEffect(() => {
+    if (!loading && pathname === '/') router.replace(home);
+  }, [home, loading, pathname, router]);
 
   if (loading) return null;
 

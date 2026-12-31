@@ -2,8 +2,9 @@ import { Image } from 'expo-image';
 import { Link, type Href } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { memo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { CardPressable } from '@/components/card-pressable';
 import type { SkinSummary } from '@/lib/catalog';
 import { palette, radius } from '@/lib/theme';
 
@@ -28,11 +29,11 @@ export const SkinTile = memo(function SkinTile({
   return (
     <Link href={href} asChild>
       <Link.Trigger withAppleZoom>
-        <Pressable
+        <CardPressable
           accessibilityHint="Opens the skin"
           accessibilityLabel={`${skin.displayName}${watched ? ', watching' : ''}`}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.tile, pressed && styles.pressed]}>
+          style={styles.tile}>
           <View style={styles.art}>
             {art ? (
               <Image
@@ -58,7 +59,7 @@ export const SkinTile = memo(function SkinTile({
               <SymbolView name="star.fill" size={13} tintColor={palette.background} />
             </View>
           ) : null}
-        </Pressable>
+        </CardPressable>
       </Link.Trigger>
       <Link.Preview />
       <Link.Menu>
@@ -95,9 +96,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     lineHeight: 20,
     minHeight: 40,
-  },
-  pressed: {
-    opacity: 0.7,
   },
   rail: {
     borderRadius: 1,
