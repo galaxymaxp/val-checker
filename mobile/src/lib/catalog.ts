@@ -313,3 +313,19 @@ export async function loadSkinDetail(skinUuid: string): Promise<SkinDetail> {
     weaponUuid: row.weapon_uuid ?? '',
   };
 }
+
+/** Resolve all visible offers together, using the same tiers as Collection. */
+export async function loadOfferTiers(ids: readonly string[]): Promise<Map<string, Tier>> {
+  const result = new Map<string, Tier>();
+  if (!ids.length) return result;
+
+  const [tiers, skins] = await Promise.all([
+    loadTiers(),
+    requireSupabase().from('skins').select('skin_uuid, content_tier_uuid').in('skin_uuid', ids),
+  ]);
+  for (const row of skins.data ?? []) {
+    const tier = tiers.get(row.content_tier_uuid);
+    if (tier) result.set(row.skin_uuid, tier);
+  }
+  return result;
+}

@@ -1,17 +1,7 @@
-import { Stack } from 'expo-router';
-
-import { palette } from '@/lib/theme';
+import { TabStack } from '@/components/tab-stack';
 
 export const unstable_settings = { anchor: 'index' };
 
 export default function StoreLayout() {
-  return (
-    <Stack
-      screenOptions={{
-        contentStyle: { backgroundColor: palette.background },
-        headerLargeTitle: true,
-        headerTransparent: true,
-      }}
-    />
-  );
+  return <TabStack title="Store" />;
 }

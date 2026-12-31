@@ -37,7 +37,7 @@ export default function SkinDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ headerLargeTitle: false, title: skin.weaponName }} />
+      <Stack.Screen options={{ headerLargeTitle: false, title: skin.weaponName || 'Skin' }} />
       <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         <Link.AppleZoomTarget>
           <View style={styles.stage}>

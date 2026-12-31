@@ -15,7 +15,7 @@ export default function WeaponSkins() {
   return (
     <>
       <Stack.Screen
-        options={{ headerRight: accountMenu, title: result.data?.weaponName ?? '' }}
+        options={{ headerRight: accountMenu, title: result.data?.weaponName ?? 'Weapon' }}
       />
       {result.loading && !result.data ? (
         <Loading />
