@@ -1,45 +1,44 @@
 import { Image } from 'expo-image';
 import { Link, Stack } from 'expo-router';
-import { useMemo } from 'react';
-import { Pressable, RefreshControl, SectionList, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
-import { AccountMenu } from '@/components/account-menu';
+import { useAccountMenu } from '@/components/account-menu';
 import { ErrorState, Loading } from '@/components/states';
 import { useAsync } from '@/hooks/use-async';
 import { loadWeapons, type Weapon } from '@/lib/catalog';
 import { palette, radius } from '@/lib/theme';
 
-/** Every weapon, in the in-game collection screen's section order. */
+/** Every weapon as a square grid, in the in-game collection screen's order. */
 export default function Collection() {
+  const accountMenu = useAccountMenu();
   const weapons = useAsync(loadWeapons, []);
-
-  const sections = useMemo(() => {
-    const byCategory = new Map<string, { ordinal: number; weapons: Weapon[] }>();
-    for (const weapon of weapons.data ?? []) {
-      const entry = byCategory.get(weapon.categoryLabel) ?? {
-        ordinal: weapon.categoryOrdinal,
-        weapons: [],
-      };
-      entry.weapons.push(weapon);
-      byCategory.set(weapon.categoryLabel, entry);
-    }
-    return [...byCategory.entries()]
-      .sort(([, first], [, second]) => first.ordinal - second.ordinal)
-      .map(([title, entry]) => ({ data: pairs(entry.weapons), title }));
-  }, [weapons.data]);
+  const { width } = useWindowDimensions();
+  // Four across on an iPhone; an iPad fits twice as many at a similar size.
+  const columns = width >= 700 ? 8 : 4;
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <AccountMenu />, title: 'Collection' }} />
+      <Stack.Screen options={{ headerRight: accountMenu, title: 'Collection' }} />
       {weapons.loading && !weapons.data ? (
         <Loading />
       ) : weapons.error && !weapons.data ? (
         <ErrorState message={weapons.error} onRetry={weapons.reload} />
       ) : (
-        <SectionList
+        <FlatList
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
-          keyExtractor={(row) => row.map((weapon) => weapon.weaponUuid).join()}
+          data={weapons.data ?? []}
+          key={columns}
+          keyExtractor={(weapon) => weapon.weaponUuid}
+          numColumns={columns}
           refreshControl={
             <RefreshControl
               onRefresh={weapons.reload}
@@ -48,30 +47,15 @@ export default function Collection() {
             />
           }
           renderItem={({ item }) => (
-            <View style={styles.row}>
-              {item.map((weapon) => (
-                <WeaponCard key={weapon.weaponUuid} weapon={weapon} />
-              ))}
-              {item.length === 1 ? <View style={styles.spacer} /> : null}
+            // A fixed share of the row, so a short last row keeps its size.
+            <View style={[styles.cell, { width: `${100 / columns}%` }]}>
+              <WeaponCard weapon={item} />
             </View>
           )}
-          renderSectionHeader={({ section }) => (
-            <Text accessibilityRole="header" style={styles.sectionTitle}>
-              {section.title}
-            </Text>
-          )}
-          sections={sections}
-          stickySectionHeadersEnabled={false}
         />
       )}
     </>
   );
-}
-
-function pairs<T>(items: readonly T[]): T[][] {
-  const rows: T[][] = [];
-  for (let index = 0; index < items.length; index += 2) rows.push(items.slice(index, index + 2));
-  return rows;
 }
 
 function WeaponCard({ weapon }: { readonly weapon: Weapon }) {
@@ -94,7 +78,7 @@ function WeaponCard({ weapon }: { readonly weapon: Weapon }) {
             />
           ) : null}
         </View>
-        <Text numberOfLines={1} style={styles.name}>
+        <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.name}>
           {weapon.displayName}
         </Text>
       </Pressable>
@@ -103,28 +87,20 @@ function WeaponCard({ weapon }: { readonly weapon: Weapon }) {
 }
 
 const styles = StyleSheet.create({
-  art: { aspectRatio: 2.4, marginBottom: 10, width: '100%' },
+  art: { flex: 1, width: '100%' },
   card: {
+    alignItems: 'center',
+    aspectRatio: 1,
     backgroundColor: palette.card,
     borderColor: palette.line,
     borderCurve: 'continuous',
-    borderRadius: radius.large,
+    borderRadius: radius.medium,
     borderWidth: StyleSheet.hairlineWidth,
-    flex: 1,
-    minHeight: 44,
-    padding: 14,
+    gap: 4,
+    padding: 8,
   },
-  content: { gap: 12, paddingBottom: 32, paddingHorizontal: 16 },
-  name: { color: palette.text, fontSize: 17, fontWeight: '600' },
+  cell: { padding: 4 },
+  content: { paddingBottom: 32, paddingHorizontal: 12 },
+  name: { color: palette.text, fontSize: 12, fontWeight: '600' },
   pressed: { opacity: 0.7 },
-  row: { flexDirection: 'row', gap: 12 },
-  sectionTitle: {
-    color: palette.textMuted,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.6,
-    marginTop: 12,
-    textTransform: 'uppercase',
-  },
-  spacer: { flex: 1 },
 });

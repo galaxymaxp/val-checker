@@ -8,5 +8,5 @@ export default function Index() {
   const { session } = useSession();
 
   if (config === null) return <Redirect href="/setup" />;
-  return <Redirect href={session ? '/collection' : '/sign-in'} />;
+  return <Redirect href={session ? '/watchlist' : '/sign-in'} />;
 }

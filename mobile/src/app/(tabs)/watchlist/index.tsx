@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { AccountMenu } from '@/components/account-menu';
+import { useAccountMenu } from '@/components/account-menu';
 import { SkinGrid } from '@/components/skin-grid';
 import { ErrorState, Loading, NoRiotAccount, Unavailable } from '@/components/states';
 import { useAsync } from '@/hooks/use-async';
@@ -10,6 +10,7 @@ import { useWatchlist } from '@/lib/watchlist-store';
 /** The skins the selected Riot account is watching, newest first. */
 export default function Watchlist() {
   const { accounts, accountsError, loading, reload, revision, selectedAccount } = useWatchlist();
+  const accountMenu = useAccountMenu();
   const accountId = selectedAccount?.id ?? null;
   const watched = useAsync(
     () => (accountId ? loadWatchedSkins(accountId) : Promise.resolve([])),
@@ -51,7 +52,7 @@ export default function Watchlist() {
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <AccountMenu />, title: 'Watchlist' }} />
+      <Stack.Screen options={{ headerRight: accountMenu, title: 'Watchlist' }} />
       {body}
     </>
   );

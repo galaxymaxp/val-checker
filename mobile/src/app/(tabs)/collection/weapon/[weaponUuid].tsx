@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { AccountMenu } from '@/components/account-menu';
+import { useAccountMenu } from '@/components/account-menu';
 import { SkinGrid } from '@/components/skin-grid';
 import { ErrorState, Loading } from '@/components/states';
 import { useAsync } from '@/hooks/use-async';
@@ -9,12 +9,13 @@ import { loadWeaponSkins } from '@/lib/catalog';
 /** One weapon's skins. Touch and hold a skin to watch it without opening it. */
 export default function WeaponSkins() {
   const { weaponUuid } = useLocalSearchParams<{ weaponUuid: string }>();
+  const accountMenu = useAccountMenu();
   const result = useAsync(() => loadWeaponSkins(weaponUuid), [weaponUuid]);
 
   return (
     <>
       <Stack.Screen
-        options={{ headerRight: () => <AccountMenu />, title: result.data?.weaponName ?? '' }}
+        options={{ headerRight: accountMenu, title: result.data?.weaponName ?? '' }}
       />
       {result.loading && !result.data ? (
         <Loading />

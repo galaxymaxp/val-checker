@@ -27,11 +27,18 @@
           "imageWidth": 160
         }
       ],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "169aa62b-c36e-4cc2-95d0-65a849d20554"
+      }
+    },
+    "owner": "galaxymax"
   }
 }

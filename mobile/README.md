@@ -7,9 +7,9 @@ sends the emails. This app never sees Riot session material.
 
 ## What it does
 
+- **Watchlist:** the skins the selected Riot account watches. The app opens here.
 - **Collection:** every weapon in the in-game order, then that weapon's skins.
 - **Skin:** large art, tier, chroma variants and a Watch button.
-- **Watchlist:** the skins the selected Riot account watches.
 - **Search:** the iOS search tab, by skin name.
 - **Account:** which Riot account the watchlist is for, its status, and links
   to the website.

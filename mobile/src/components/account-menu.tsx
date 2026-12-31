@@ -4,12 +4,12 @@ import { useWatchlist } from '@/lib/watchlist-store';
 
 /**
  * A native header menu for switching Riot accounts. Each Riot account has its
- * own watchlist, as on the website. Hidden when there is only one account.
+ * own watchlist, as on the website.
  */
-export function AccountMenu() {
+function AccountMenu() {
   const { accounts, selectAccount, selectedAccount } = useWatchlist();
 
-  if (accounts.length < 2 || !selectedAccount) return null;
+  if (!selectedAccount) return null;
 
   return (
     <Host matchContents>
@@ -27,4 +27,14 @@ export function AccountMenu() {
       </Menu>
     </Host>
   );
+}
+
+/**
+ * The headerRight option for a screen: the menu when there are accounts to
+ * switch between, otherwise nothing. iOS draws a glass button around any
+ * header item, even an empty one, so the option itself has to be absent.
+ */
+export function useAccountMenu() {
+  const { accounts, selectedAccount } = useWatchlist();
+  return accounts.length > 1 && selectedAccount ? () => <AccountMenu /> : undefined;
 }
