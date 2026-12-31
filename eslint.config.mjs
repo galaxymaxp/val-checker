@@ -10,6 +10,7 @@ export default defineConfig([
     ".pnpm-store/**",
     "coverage/**",
     "desktop/**",
+    "mobile/**",
     "next-env.d.ts",
     "supabase/.branches/**",
     "supabase/.temp/**",

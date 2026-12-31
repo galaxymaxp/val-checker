@@ -60,6 +60,13 @@ first request's outcome is ambiguous. A valid storefront is persisted before
 catalog matching or email delivery, including when there are no watchlist
 matches.
 
+## iPhone app
+
+`mobile/` is a small Expo app that shows the skin catalog and edits the
+watchlist. It signs in to Supabase with an email code and uses the same RLS
+policies as the website; Riot connection, sessions, store checks and alerts
+stay on the website. See [mobile/README.md](mobile/README.md).
+
 ## Session security
 
 Riot cookie/session material can permit account access while it remains valid.
