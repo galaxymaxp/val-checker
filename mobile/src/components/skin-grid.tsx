@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router';
-import { useCallback, type ReactNode } from 'react';
+import { useCallback, type ReactElement } from 'react';
 import {
   Alert,
   FlatList,
@@ -29,7 +29,7 @@ export function SkinGrid({
   skins,
 }: {
   /** Shown above the grid, such as the tab's title. */
-  readonly header?: ReactNode;
+  readonly header?: ReactElement;
   readonly hrefFor: (skin: SkinSummary) => Href;
   readonly onRefresh?: () => void;
   readonly refreshing?: boolean;
@@ -125,7 +125,7 @@ export function SectionedSkinGrid({
   sections,
 }: {
   /** Shown above the grid, such as the tab's title. */
-  readonly header?: ReactNode;
+  readonly header?: ReactElement;
   readonly hrefFor: (skin: SkinSummary) => Href;
   readonly onRefresh?: () => void;
   readonly refreshing?: boolean;
