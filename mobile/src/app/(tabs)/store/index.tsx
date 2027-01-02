@@ -22,11 +22,11 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccountMenu } from '@/components/account-menu';
 import { CardPressable } from '@/components/card-pressable';
 import { ErrorState, NoRiotAccount, Unavailable } from '@/components/states';
+import { StatusBarScrim, TabStateScreen, TabTitle } from '@/components/tab-title';
 import { WatchedBadge } from '@/components/watched-badge';
 import { useTextSizeStep } from '@/hooks/use-text-size';
 import { useAsync } from '@/hooks/use-async';
@@ -57,36 +57,35 @@ export default function Store() {
     return () => subscription.remove();
   }, [reloadShop]);
 
-  // The Store draws its own large title right under the status bar, like the
-  // App Store's Today tab, instead of the navigation bar's empty top row.
-  const header = <StoreTitle menu={accountMenu} />;
+  // Like every tab, the Store draws its own large title under the status bar.
+  const header = <TabTitle menu={accountMenu} title="Store" />;
 
   let body;
   if (loading && accounts.length === 0) {
     body = <StoreSkeleton header={header} />;
   } else if (accountsError && accounts.length === 0) {
     body = (
-      <StateScreen header={header}>
+      <TabStateScreen header={header}>
         <ErrorState message={accountsError} onRetry={() => void reload()} />
-      </StateScreen>
+      </TabStateScreen>
     );
   } else if (!selectedAccount) {
     body = (
-      <StateScreen header={header}>
+      <TabStateScreen header={header}>
         <NoRiotAccount />
-      </StateScreen>
+      </TabStateScreen>
     );
   } else if (shop.loading && !shop.data) {
     body = <StoreSkeleton header={header} />;
   } else if (shop.error && !shop.data) {
     body = (
-      <StateScreen header={header}>
+      <TabStateScreen header={header}>
         <ErrorState message={shop.error} onRetry={reloadShop} />
-      </StateScreen>
+      </TabStateScreen>
     );
   } else if (!shop.data) {
     body = (
-      <StateScreen header={header}>
+      <TabStateScreen header={header}>
         <Unavailable
           action={{ label: 'Check again', onPress: reloadShop }}
           description={
@@ -97,7 +96,7 @@ export default function Store() {
           systemImage="cart"
           title="No store yet"
         />
-      </StateScreen>
+      </TabStateScreen>
     );
   } else {
     body = (
@@ -118,38 +117,6 @@ export default function Store() {
       <StatusBarScrim />
     </>
   );
-}
-
-/** The large "Store" title, with the Riot account menu beside it when there is a choice. */
-function StoreTitle({ menu }: { readonly menu: (() => ReactNode) | undefined }) {
-  return (
-    <View style={styles.titleRow}>
-      <Text accessibilityRole="header" style={styles.largeTitle}>
-        Store
-      </Text>
-      {menu ? menu() : null}
-    </View>
-  );
-}
-
-/** Empty, error and no-account views, under the same title as the store itself. */
-function StateScreen({ children, header }: { readonly children: ReactNode; readonly header: ReactNode }) {
-  const insets = useSafeAreaInsets();
-  return (
-    <View style={[styles.stateScreen, { paddingTop: insets.top }]}>
-      {header}
-      {children}
-    </View>
-  );
-}
-
-/**
- * Without a navigation bar nothing covers the status bar, so content scrolling
- * under the clock gets a dark band to sit behind.
- */
-function StatusBarScrim() {
-  const insets = useSafeAreaInsets();
-  return <View pointerEvents="none" style={[styles.scrim, { height: insets.top }]} />;
 }
 
 /**
@@ -627,29 +594,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 8,
   },
-  largeTitle: { color: palette.text, flexShrink: 1, fontSize: 34, fontWeight: '700' },
-  scrim: {
-    backgroundColor: 'rgba(8,9,11,0.94)',
-    left: 0,
-    position: 'absolute',
-    right: 0,
-    top: 0,
-  },
   sectionTitle: { color: palette.text, flexShrink: 1, fontSize: 20, fontWeight: '700' },
   skeletonCaption: { gap: 8 },
   skeletonLine: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 6, height: 14 },
   skeletonPill: { backgroundColor: palette.card, borderRadius: 24, height: 30, width: 128 },
-  stateScreen: { backgroundColor: palette.background, flex: 1 },
-  titleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: 12,
-    justifyContent: 'space-between',
-    minHeight: 52,
-    paddingBottom: 4,
-    paddingHorizontal: 6,
-    paddingTop: 4,
-  },
   was: { color: palette.textMuted, fontSize: 13, textDecorationLine: 'line-through' },
   watched: { borderColor: palette.tint, borderWidth: 1 },
 });

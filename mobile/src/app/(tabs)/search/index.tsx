@@ -83,7 +83,10 @@ export default function Search() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Search' }} />
+      {/* The search field lives in the navigation bar, so Search keeps it, with
+          a small title in the bar itself instead of a large title and the
+          empty row above it. */}
+      <Stack.Screen options={{ headerLargeTitle: false, title: 'Search' }} />
       <Stack.SearchBar
         autoCapitalize="none"
         hideWhenScrolling={false}

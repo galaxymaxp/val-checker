@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { useAccountMenu } from '@/components/account-menu';
 import { SectionedSkinGrid } from '@/components/skin-grid';
 import { ErrorState, Loading, NoRiotAccount, Unavailable } from '@/components/states';
+import { StatusBarScrim, TabStateScreen, TabTitle } from '@/components/tab-title';
 import { useAsync } from '@/hooks/use-async';
 import { loadWatchedSkinsByWeapon } from '@/lib/watchlist';
 import { useWatchlist } from '@/lib/watchlist-store';
@@ -19,6 +20,8 @@ export default function Watchlist() {
     () => (accountId ? loadWatchedSkinsByWeapon(accountId) : Promise.resolve([])),
     [accountId, revision],
   );
+
+  const header = <TabTitle menu={accountMenu} title="Watchlist" />;
 
   let body;
   if (loading && accounts.length === 0) {
@@ -39,24 +42,32 @@ export default function Watchlist() {
         title="Nothing watched yet"
       />
     );
-  } else {
-    body = (
+  }
+
+  const list = watched.data ?? [];
+  const content =
+    body === undefined ? (
       <SectionedSkinGrid
+        header={header}
         hrefFor={(skin) => ({
           params: { skinUuid: skin.skinUuid },
           pathname: '/watchlist/skin/[skinUuid]',
         })}
         onRefresh={watched.reload}
         refreshing={watched.refreshing}
-        sections={watched.data ?? []}
+        sections={list}
       />
+    ) : (
+      <TabStateScreen header={header}>{body}</TabStateScreen>
     );
-  }
 
+  // The tab draws its own title under the status bar, so the empty top row of
+  // the navigation bar's large title is gone.
   return (
     <>
-      <Stack.Screen options={{ headerRight: accountMenu, title: 'Watchlist' }} />
-      {body}
+      <Stack.Screen options={{ headerShown: false, title: 'Watchlist' }} />
+      {content}
+      <StatusBarScrim />
     </>
   );
 }

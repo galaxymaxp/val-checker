@@ -12,6 +12,7 @@ import {
 import { useAccountMenu } from '@/components/account-menu';
 import { CardPressable } from '@/components/card-pressable';
 import { ErrorState, Loading } from '@/components/states';
+import { StatusBarScrim, TabStateScreen, TabTitle } from '@/components/tab-title';
 import { useTextSizeStep } from '@/hooks/use-text-size';
 import { useAsync } from '@/hooks/use-async';
 import { loadWeapons, type Weapon } from '@/lib/catalog';
@@ -26,16 +27,24 @@ export default function Collection() {
   // Larger text sizes drop to three, then two, so weapon names stay whole.
   const textStep = useTextSizeStep();
   const columns = (width >= 700 ? 8 : 4) - textStep;
+  const header = <TabTitle menu={accountMenu} title="Collection" />;
 
+  // The tab draws its own title under the status bar, so the empty top row of
+  // the navigation bar's large title is gone.
   return (
     <>
-      <Stack.Screen options={{ headerRight: accountMenu, title: 'Collection' }} />
+      <Stack.Screen options={{ headerShown: false, title: 'Collection' }} />
       {weapons.loading && !weapons.data ? (
-        <Loading />
+        <TabStateScreen header={header}>
+          <Loading />
+        </TabStateScreen>
       ) : weapons.error && !weapons.data ? (
-        <ErrorState message={weapons.error} onRetry={weapons.reload} />
+        <TabStateScreen header={header}>
+          <ErrorState message={weapons.error} onRetry={weapons.reload} />
+        </TabStateScreen>
       ) : (
         <FlatList
+          ListHeaderComponent={header}
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
           data={weapons.data ?? []}
@@ -57,6 +66,7 @@ export default function Collection() {
           )}
         />
       )}
+      <StatusBarScrim />
     </>
   );
 }

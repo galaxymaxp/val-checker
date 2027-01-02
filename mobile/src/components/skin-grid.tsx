@@ -1,5 +1,5 @@
 import type { Href } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, type ReactNode } from 'react';
 import {
   Alert,
   FlatList,
@@ -22,11 +22,14 @@ import { useWatchlist } from '@/lib/watchlist-store';
  * two or three across normally, one across at the largest text sizes.
  */
 export function SkinGrid({
+  header,
   hrefFor,
   onRefresh,
   refreshing = false,
   skins,
 }: {
+  /** Shown above the grid, such as the tab's title. */
+  readonly header?: ReactNode;
   readonly hrefFor: (skin: SkinSummary) => Href;
   readonly onRefresh?: () => void;
   readonly refreshing?: boolean;
@@ -50,6 +53,7 @@ export function SkinGrid({
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
       data={skins}
+      ListHeaderComponent={header}
       key={columns}
       keyExtractor={(skin) => skin.skinUuid}
       numColumns={columns}
@@ -114,11 +118,14 @@ function rows(skins: readonly SkinSummary[], columns: number): Row[] {
  * between weapons.
  */
 export function SectionedSkinGrid({
+  header,
   hrefFor,
   onRefresh,
   refreshing = false,
   sections,
 }: {
+  /** Shown above the grid, such as the tab's title. */
+  readonly header?: ReactNode;
   readonly hrefFor: (skin: SkinSummary) => Href;
   readonly onRefresh?: () => void;
   readonly refreshing?: boolean;
@@ -148,6 +155,7 @@ export function SectionedSkinGrid({
     <SectionList<Row, RowSection>
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
+      ListHeaderComponent={header}
       key={columns}
       keyExtractor={(row) => row.map((skin) => skin.skinUuid).join()}
       refreshControl={

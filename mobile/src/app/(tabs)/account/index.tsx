@@ -12,6 +12,8 @@ import { Stack } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Alert } from 'react-native';
 
+import { TabStateScreen, TabTitle } from '@/components/tab-title';
+
 import { config } from '@/lib/config';
 import { signOut, useSession } from '@/lib/session';
 import { useWatchlist } from '@/lib/watchlist-store';
@@ -43,64 +45,68 @@ export default function Account() {
     ]);
   }
 
+  // The tab draws its own title under the status bar, so the empty top row of
+  // the navigation bar's large title is gone. The form scrolls below it.
   return (
     <>
-      <Stack.Screen options={{ title: 'Account' }} />
-      <Host colorScheme="dark" style={{ flex: 1 }} useViewportSizeMeasurement>
-        <Form>
-          <Section title="Signed in as">
-            <Text>{session?.user.email ?? ''}</Text>
-          </Section>
+      <Stack.Screen options={{ headerShown: false, title: 'Account' }} />
+      <TabStateScreen header={<TabTitle title="Account" />}>
+        <Host colorScheme="dark" style={{ flex: 1 }} useViewportSizeMeasurement>
+          <Form>
+            <Section title="Signed in as">
+              <Text>{session?.user.email ?? ''}</Text>
+            </Section>
 
-          <Section
-            footer={
-              <Text>
-                Each Riot account has its own watchlist. Riot accounts are connected on the website.
-              </Text>
-            }
-            title="Riot account">
-            {accounts.length > 1 && selectedAccount ? (
-              <Picker
-                label="Watchlist for"
-                modifiers={[pickerStyle('menu')]}
-                onSelectionChange={(id: string) => selectAccount(id)}
-                selection={selectedAccount.id}>
-                {accounts.map((account) => (
-                  <Text key={account.id} modifiers={[tag(account.id)]}>
-                    {account.name}
-                  </Text>
-                ))}
-              </Picker>
-            ) : null}
-            {accounts.map((account) => (
-              <LabeledContent key={account.id} label={account.name}>
-                <Text>{STATUS_LABEL[account.authStatus] ?? account.authStatus}</Text>
-              </LabeledContent>
-            ))}
-            {accounts.length === 0 ? <Text>No Riot account connected yet.</Text> : null}
-            <Button
-              label="Connect or manage on the website"
-              onPress={() => openWebsite('/dashboard/connection')}
-              systemImage="link"
-            />
-            <Button label="Refresh" onPress={() => void reload()} systemImage="arrow.clockwise" />
-          </Section>
+            <Section
+              footer={
+                <Text>
+                  Each Riot account has its own watchlist. Riot accounts are connected on the website.
+                </Text>
+              }
+              title="Riot account">
+              {accounts.length > 1 && selectedAccount ? (
+                <Picker
+                  label="Watchlist for"
+                  modifiers={[pickerStyle('menu')]}
+                  onSelectionChange={(id: string) => selectAccount(id)}
+                  selection={selectedAccount.id}>
+                  {accounts.map((account) => (
+                    <Text key={account.id} modifiers={[tag(account.id)]}>
+                      {account.name}
+                    </Text>
+                  ))}
+                </Picker>
+              ) : null}
+              {accounts.map((account) => (
+                <LabeledContent key={account.id} label={account.name}>
+                  <Text>{STATUS_LABEL[account.authStatus] ?? account.authStatus}</Text>
+                </LabeledContent>
+              ))}
+              {accounts.length === 0 ? <Text>No Riot account connected yet.</Text> : null}
+              <Button
+                label="Connect or manage on the website"
+                onPress={() => openWebsite('/dashboard/connection')}
+                systemImage="link"
+              />
+              <Button label="Refresh" onPress={() => void reload()} systemImage="arrow.clockwise" />
+            </Section>
 
-          <Section
-            footer={
-              <Text>
-                {"The website checks each Riot account's store once a day and emails you when a watched skin is in it."}
-              </Text>
-            }
-            title="Store checks and alerts">
-            <Button label="Open VAL Checker" onPress={() => openWebsite()} systemImage="safari" />
-          </Section>
+            <Section
+              footer={
+                <Text>
+                  {"The website checks each Riot account's store once a day and emails you when a watched skin is in it."}
+                </Text>
+              }
+              title="Store checks and alerts">
+              <Button label="Open VAL Checker" onPress={() => openWebsite()} systemImage="safari" />
+            </Section>
 
-          <Section>
-            <Button label="Sign out" onPress={confirmSignOut} role="destructive" />
-          </Section>
-        </Form>
-      </Host>
+            <Section>
+              <Button label="Sign out" onPress={confirmSignOut} role="destructive" />
+            </Section>
+          </Form>
+        </Host>
+      </TabStateScreen>
     </>
   );
 }

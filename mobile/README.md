@@ -24,6 +24,11 @@ Cards press down on a spring, Store cards rise in when the store loads, the
 watched star pops in, and the Store shows placeholder cards while it loads.
 All of it stops with Reduce Motion. Grids drop columns at larger text sizes.
 
+Store, Watchlist, Collection and Account draw their own large title right
+under the status bar (`src/components/tab-title.tsx`), so there is no empty
+row above it. Search keeps the navigation bar for its search field, with a
+small title in the bar.
+
 Buttons, menus, pickers, the account form and empty states are SwiftUI views
 from `@expo/ui`, and the tab bar and headers are UIKit's, so iOS draws them
 in its own current style: Liquid Glass on iOS 26 and the iOS 27 look on iOS 27.
