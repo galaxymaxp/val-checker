@@ -38,6 +38,7 @@ export default function SignIn() {
     setMessage(null);
     try {
       await sendSignInCode(email);
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       setStep('code');
       setMessage(`We sent a sign-in code to ${email.trim()}.`);
     } catch (error) {
@@ -60,6 +61,7 @@ export default function SignIn() {
       // The session listener swaps this screen for the tabs.
     } catch (error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setCode('');
       setMessage(error instanceof Error ? error.message : 'That code did not work.');
       setBusy(false);
     }
@@ -70,6 +72,7 @@ export default function SignIn() {
       <ScrollView
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
+        keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled">
         <Image
           accessibilityIgnoresInvertColors
@@ -156,7 +159,7 @@ export default function SignIn() {
                   setCode('');
                   setMessage(null);
                 }}
-                size="regular"
+                size="large"
                 variant="borderless"
               />
             </View>
@@ -185,7 +188,7 @@ const styles = StyleSheet.create({
   code: { fontSize: 24, fontVariant: ['tabular-nums'], letterSpacing: 6 },
   content: { gap: 12, paddingHorizontal: 24, paddingTop: 72, paddingBottom: 40 },
   footer: { alignItems: 'center', gap: 12, marginTop: 32 },
-  footnote: { color: palette.textMuted, fontSize: 15, lineHeight: 20, textAlign: 'center' },
+  footnote: { color: palette.textMuted, fontSize: 15, textAlign: 'center' },
   form: { gap: 14, marginTop: 24 },
   input: {
     backgroundColor: palette.card,
@@ -200,8 +203,8 @@ const styles = StyleSheet.create({
   },
   inputDone: { opacity: 0.6 },
   logo: { alignSelf: 'center', borderRadius: 28, height: 112, width: 112 },
-  message: { color: palette.textMuted, fontSize: 15, lineHeight: 20 },
+  message: { color: palette.textMuted, fontSize: 15 },
   screen: { backgroundColor: palette.background, flex: 1 },
-  subtitle: { color: palette.textMuted, fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  subtitle: { color: palette.textMuted, fontSize: 17, textAlign: 'center' },
   title: { color: palette.text, fontSize: 34, fontWeight: '700', textAlign: 'center' },
 });

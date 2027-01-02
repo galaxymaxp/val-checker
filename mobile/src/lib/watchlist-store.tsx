@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { AccessibilityInfo } from 'react-native';
 import {
   createContext,
   useCallback,
@@ -132,6 +133,10 @@ export function WatchlistProvider({ children }: { readonly children: ReactNode }
       try {
         await setSkinWatched(selectedId, skinUuid, next);
         setRevision((value) => value + 1);
+        // The star changes without moving focus, so VoiceOver says what happened.
+        AccessibilityInfo.announceForAccessibility(
+          next ? 'Added to your watchlist' : 'Removed from your watchlist',
+        );
         return null;
       } catch (error) {
         setWatched((current) => {

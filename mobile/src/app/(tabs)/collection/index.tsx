@@ -12,6 +12,7 @@ import {
 import { useAccountMenu } from '@/components/account-menu';
 import { CardPressable } from '@/components/card-pressable';
 import { ErrorState, Loading } from '@/components/states';
+import { useTextSizeStep } from '@/hooks/use-text-size';
 import { useAsync } from '@/hooks/use-async';
 import { loadWeapons, type Weapon } from '@/lib/catalog';
 import { palette, radius } from '@/lib/theme';
@@ -22,7 +23,9 @@ export default function Collection() {
   const weapons = useAsync(loadWeapons, []);
   const { width } = useWindowDimensions();
   // Four across on an iPhone; an iPad fits twice as many at a similar size.
-  const columns = width >= 700 ? 8 : 4;
+  // Larger text sizes drop to three, then two, so weapon names stay whole.
+  const textStep = useTextSizeStep();
+  const columns = (width >= 700 ? 8 : 4) - textStep;
 
   return (
     <>
@@ -74,11 +77,12 @@ function WeaponCard({ weapon }: { readonly weapon: Weapon }) {
               contentFit="contain"
               source={{ uri: weapon.displayIcon }}
               style={StyleSheet.absoluteFill}
+              accessible={false}
               transition={160}
             />
           ) : null}
         </View>
-        <Text adjustsFontSizeToFit minimumFontScale={0.8} numberOfLines={1} style={styles.name}>
+        <Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={styles.name}>
           {weapon.displayName}
         </Text>
       </CardPressable>

@@ -9,14 +9,20 @@ sends the emails. This app never sees Riot session material.
 
 - **Store:** the selected Riot account's daily offers, the bundles on sale and
   the Night Market while one is running. The app opens here.
-- **Watchlist:** the skins the selected Riot account watches.
+- **Watchlist:** the skins the selected Riot account watches, grouped by
+  weapon in Collection's order, each card showing the watched skin itself.
 - **Collection:** every weapon in the in-game order, then that weapon's skins.
 - **Skin:** large art, tier, chroma variants and a Watch button.
 - **Search:** the iOS search tab, by skin name.
 - **Account:** which Riot account the watchlist is for, its status, and links
   to the website.
 
-Touch and hold any skin for a preview with Watch or Stop watching.
+Touch and hold any skin for a preview with Watch or Stop watching. With
+VoiceOver, swipe up or down on a skin for the same Watch action.
+
+Cards press down on a spring, Store cards rise in when the store loads, the
+watched star pops in, and the Store shows placeholder cards while it loads.
+All of it stops with Reduce Motion. Grids drop columns at larger text sizes.
 
 Buttons, menus, pickers, the account form and empty states are SwiftUI views
 from `@expo/ui`, and the tab bar and headers are UIKit's, so iOS draws them

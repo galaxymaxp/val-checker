@@ -1,16 +1,24 @@
 import { ContentUnavailableView, Host } from '@expo/ui/swift-ui';
 import * as WebBrowser from 'expo-web-browser';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn, ReduceMotion } from 'react-native-reanimated';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { NativeButton } from '@/components/native-button';
 import { config } from '@/lib/config';
 import { palette } from '@/lib/theme';
 
+// The spinner fades in after a beat, so a fast load never flashes it.
+const spinnerIn = FadeIn.delay(180).duration(220).reduceMotion(ReduceMotion.Never);
+// Empty and error views settle in instead of snapping on.
+const settleIn = FadeIn.duration(240).reduceMotion(ReduceMotion.System);
+
 export function Loading() {
   return (
     <View style={styles.center}>
-      <ActivityIndicator color={palette.textMuted} size="large" />
+      <Animated.View entering={spinnerIn}>
+        <ActivityIndicator accessibilityLabel="Loading" color={palette.textMuted} size="large" />
+      </Animated.View>
     </View>
   );
 }
@@ -28,14 +36,14 @@ export function Unavailable({
   readonly title: string;
 }) {
   return (
-    <View style={styles.center}>
+    <Animated.View entering={settleIn} style={styles.center}>
       <Host matchContents style={styles.host}>
         <ContentUnavailableView description={description} systemImage={systemImage} title={title} />
       </Host>
       {action ? (
         <NativeButton label={action.label} onPress={action.onPress} size="large" variant="glass" />
       ) : null}
-    </View>
+    </Animated.View>
   );
 }
 

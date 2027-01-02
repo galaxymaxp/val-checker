@@ -1,3 +1,4 @@
+import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { Link, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
@@ -40,7 +41,11 @@ export default function SkinDetailScreen() {
       <Stack.Screen options={{ headerLargeTitle: false, title: skin.weaponName || 'Skin' }} />
       <ScrollView contentContainerStyle={styles.content} contentInsetAdjustmentBehavior="automatic">
         <Link.AppleZoomTarget>
-          <View style={styles.stage}>
+          <View
+            accessibilityLabel={`${skin.displayName}${chroma && skin.chromas.length > 1 ? `, ${chroma.name}` : ''}`}
+            accessibilityRole="image"
+            accessible
+            style={styles.stage}>
             {art ? (
               <Image
                 contentFit="contain"
@@ -97,8 +102,16 @@ export default function SkinDetailScreen() {
                   accessibilityState={{ selected: index === chromaIndex }}
                   hitSlop={6}
                   key={item.chromaUuid}
-                  onPress={() => setChromaIndex(index)}
-                  style={[styles.chroma, index === chromaIndex && styles.chromaSelected]}>
+                  onPress={() => {
+                    if (index === chromaIndex) return;
+                    void Haptics.selectionAsync();
+                    setChromaIndex(index);
+                  }}
+                  style={({ pressed }) => [
+                    styles.chroma,
+                    index === chromaIndex && styles.chromaSelected,
+                    pressed && styles.chromaPressed,
+                  ]}>
                   {item.swatch ? (
                     <Image source={{ uri: item.swatch }} style={styles.swatch} />
                   ) : (
@@ -117,7 +130,7 @@ export default function SkinDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  caption: { color: palette.textMuted, fontSize: 15, lineHeight: 20 },
+  caption: { color: palette.textMuted, fontSize: 15 },
   chroma: {
     alignItems: 'center',
     borderColor: palette.line,
@@ -129,6 +142,7 @@ const styles = StyleSheet.create({
     width: 52,
   },
   chromaLabel: { color: palette.text, fontSize: 17, fontWeight: '600' },
+  chromaPressed: { opacity: 0.7, transform: [{ scale: 0.94 }] },
   chromaSelected: { borderColor: palette.tint, borderWidth: 2 },
   chromas: { gap: 12, paddingVertical: 4 },
   content: { gap: 20, paddingBottom: 48, paddingHorizontal: 20 },
@@ -151,7 +165,8 @@ const styles = StyleSheet.create({
   tierName: { color: palette.textMuted, fontSize: 15, fontWeight: '500' },
   tierRail: { borderRadius: 1, height: 2, width: 28 },
   tierRow: { alignItems: 'center', flexDirection: 'row', gap: 8 },
-  title: { color: palette.text, fontSize: 28, fontWeight: '700', lineHeight: 34 },
+  // No fixed line height, so long names grow with the iPhone's text size.
+  title: { color: palette.text, fontSize: 28, fontWeight: '700' },
   titleBlock: { gap: 8 },
   watchBlock: { gap: 10 },
 });

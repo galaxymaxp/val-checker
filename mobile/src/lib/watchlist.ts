@@ -1,5 +1,5 @@
 import { config } from './config';
-import { loadTiers, type SkinSummary } from './catalog';
+import { loadTiers, loadWeapons, type SkinSummary } from './catalog';
 import { requireSupabase } from './supabase';
 
 const PAGE_SIZE = 1_000;
@@ -80,16 +80,28 @@ interface WatchedJoinRow {
     display_name: string;
     full_render: string | null;
     skin_uuid: string;
+    weapon_uuid: string | null;
   } | null;
 }
 
+export interface WatchedSkin extends SkinSummary {
+  readonly weaponUuid: string | null;
+}
+
+/** The watched skins of one weapon. */
+export interface WeaponSection {
+  readonly key: string;
+  readonly skins: readonly SkinSummary[];
+  readonly title: string;
+}
+
 /** The watched skins of one Riot account, newest first. */
-export async function loadWatchedSkins(connectionId: string): Promise<readonly SkinSummary[]> {
+export async function loadWatchedSkins(connectionId: string): Promise<readonly WatchedSkin[]> {
   const [{ data, error }, tiers] = await Promise.all([
     requireSupabase()
       .from('watchlist')
       .select(
-        'created_at, skins!inner(skin_uuid, display_name, display_icon, full_render, content_tier_uuid)',
+        'created_at, skins!inner(skin_uuid, display_name, display_icon, full_render, content_tier_uuid, weapon_uuid)',
       )
       .eq('connection_id', connectionId)
       .order('created_at', { ascending: false })
@@ -110,10 +122,46 @@ export async function loadWatchedSkins(connectionId: string): Promise<readonly S
             tier: row.skins.content_tier_uuid
               ? (tiers.get(row.skins.content_tier_uuid) ?? null)
               : null,
+            weaponUuid: row.skins.weapon_uuid,
           },
         ]
       : [],
   );
+}
+
+/**
+ * The watched skins grouped by weapon, in Collection's order (sidearms, SMGs,
+ * rifles, and so on), each weapon's skins by name. The cards still show the
+ * watched skins' own art. A skin whose weapon isn't in the catalog goes last.
+ */
+export async function loadWatchedSkinsByWeapon(
+  connectionId: string,
+): Promise<readonly WeaponSection[]> {
+  const [skins, weapons] = await Promise.all([loadWatchedSkins(connectionId), loadWeapons()]);
+
+  const byWeapon = new Map<string, WatchedSkin[]>();
+  for (const skin of skins) {
+    const key = skin.weaponUuid ?? 'other';
+    const list = byWeapon.get(key);
+    if (list) list.push(skin);
+    else byWeapon.set(key, [skin]);
+  }
+
+  const byName = (first: SkinSummary, second: SkinSummary) =>
+    first.displayName.localeCompare(second.displayName);
+  const sections: WeaponSection[] = [];
+
+  for (const weapon of weapons) {
+    const list = byWeapon.get(weapon.weaponUuid);
+    if (!list) continue;
+    sections.push({ key: weapon.weaponUuid, skins: list.sort(byName), title: weapon.displayName });
+    byWeapon.delete(weapon.weaponUuid);
+  }
+
+  const rest = [...byWeapon.values()].flat();
+  if (rest.length > 0) sections.push({ key: 'other', skins: rest.sort(byName), title: 'Other' });
+
+  return sections;
 }
 
 /**

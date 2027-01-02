@@ -4,6 +4,7 @@ import { Link, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
+  Alert,
   AppState,
   RefreshControl,
   ScrollView,
@@ -12,10 +13,22 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import Animated, {
+  FadeInDown,
+  ReduceMotion,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAccountMenu } from '@/components/account-menu';
 import { CardPressable } from '@/components/card-pressable';
-import { ErrorState, Loading, NoRiotAccount, Unavailable } from '@/components/states';
+import { ErrorState, NoRiotAccount, Unavailable } from '@/components/states';
+import { WatchedBadge } from '@/components/watched-badge';
+import { useTextSizeStep } from '@/hooks/use-text-size';
 import { useAsync } from '@/hooks/use-async';
 import { loadOfferTiers, type Tier } from '@/lib/catalog';
 import { loadShop, type Bundle, type Shop } from '@/lib/store';
@@ -44,57 +57,169 @@ export default function Store() {
     return () => subscription.remove();
   }, [reloadShop]);
 
+  // The Store draws its own large title right under the status bar, like the
+  // App Store's Today tab, instead of the navigation bar's empty top row.
+  const header = <StoreTitle menu={accountMenu} />;
+
   let body;
   if (loading && accounts.length === 0) {
-    body = <Loading />;
+    body = <StoreSkeleton header={header} />;
   } else if (accountsError && accounts.length === 0) {
-    body = <ErrorState message={accountsError} onRetry={() => void reload()} />;
+    body = (
+      <StateScreen header={header}>
+        <ErrorState message={accountsError} onRetry={() => void reload()} />
+      </StateScreen>
+    );
   } else if (!selectedAccount) {
-    body = <NoRiotAccount />;
+    body = (
+      <StateScreen header={header}>
+        <NoRiotAccount />
+      </StateScreen>
+    );
   } else if (shop.loading && !shop.data) {
-    body = <Loading />;
+    body = <StoreSkeleton header={header} />;
   } else if (shop.error && !shop.data) {
-    body = <ErrorState message={shop.error} onRetry={reloadShop} />;
+    body = (
+      <StateScreen header={header}>
+        <ErrorState message={shop.error} onRetry={reloadShop} />
+      </StateScreen>
+    );
   } else if (!shop.data) {
     body = (
-      <Unavailable
-        action={{ label: 'Check again', onPress: reloadShop }}
-        description={
-          selectedAccount.authStatus === 'CONNECTED'
-            ? 'The website checks this Riot account once a day. Its first store will show up here.'
-            : 'Reconnect this Riot account on the website, and its store will show up here.'
-        }
-        systemImage="cart"
-        title="No store yet"
-      />
+      <StateScreen header={header}>
+        <Unavailable
+          action={{ label: 'Check again', onPress: reloadShop }}
+          description={
+            selectedAccount.authStatus === 'CONNECTED'
+              ? 'The website checks this Riot account once a day. Its first store will show up here.'
+              : 'Reconnect this Riot account on the website, and its store will show up here.'
+          }
+          systemImage="cart"
+          title="No store yet"
+        />
+      </StateScreen>
     );
   } else {
     body = (
-      <ShopView now={now} onRefresh={reloadShop} refreshing={shop.refreshing} shop={shop.data} />
+      <ShopView
+        header={header}
+        now={now}
+        onRefresh={reloadShop}
+        refreshing={shop.refreshing}
+        shop={shop.data}
+      />
     );
   }
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: accountMenu, title: 'Store' }} />
+      <Stack.Screen options={{ headerShown: false, title: 'Store' }} />
       {body}
+      <StatusBarScrim />
     </>
   );
 }
 
+/** The large "Store" title, with the Riot account menu beside it when there is a choice. */
+function StoreTitle({ menu }: { readonly menu: (() => ReactNode) | undefined }) {
+  return (
+    <View style={styles.titleRow}>
+      <Text accessibilityRole="header" style={styles.largeTitle}>
+        Store
+      </Text>
+      {menu ? menu() : null}
+    </View>
+  );
+}
+
+/** Empty, error and no-account views, under the same title as the store itself. */
+function StateScreen({ children, header }: { readonly children: ReactNode; readonly header: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.stateScreen, { paddingTop: insets.top }]}>
+      {header}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * Without a navigation bar nothing covers the status bar, so content scrolling
+ * under the clock gets a dark band to sit behind.
+ */
+function StatusBarScrim() {
+  const insets = useSafeAreaInsets();
+  return <View pointerEvents="none" style={[styles.scrim, { height: insets.top }]} />;
+}
+
+/**
+ * Placeholder cards in the store's own layout while it loads, gently pulsing.
+ * With Reduce Motion on they hold still.
+ */
+function StoreSkeleton({ header }: { readonly header: ReactNode }) {
+  const { width } = useWindowDimensions();
+  const textStep = useTextSizeStep();
+  const columns = width >= 700 ? 4 - textStep : textStep === 2 ? 1 : 2;
+  const reduceMotion = useReducedMotion();
+  const pulse = useSharedValue(0);
+
+  useEffect(() => {
+    if (reduceMotion) return;
+    pulse.set(withRepeat(withTiming(1, { duration: 850 }), -1, true));
+  }, [pulse, reduceMotion]);
+
+  const pulseStyle = useAnimatedStyle(() => ({ opacity: 0.55 + pulse.get() * 0.45 }));
+
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+      scrollEnabled={false}>
+      {header}
+      <View
+        accessibilityLabel="Loading today's store"
+        accessibilityRole="progressbar"
+        accessible>
+        <View style={styles.sectionHeader}>
+          <Animated.View style={[styles.skeletonLine, { width: 132 }, pulseStyle]} />
+          <Animated.View style={[styles.skeletonPill, pulseStyle]} />
+        </View>
+        <View style={styles.grid}>
+          {[0, 1, 2, 3].map((index) => (
+            <View key={index} style={[styles.cell, { width: `${100 / columns}%` }]}>
+              <Animated.View style={[styles.card, pulseStyle]}>
+                <View style={styles.art} />
+                <View style={[styles.caption, styles.skeletonCaption]}>
+                  <View style={[styles.skeletonLine, { height: 10, width: '40%' }]} />
+                  <View style={[styles.skeletonLine, { width: '75%' }]} />
+                  <View style={[styles.skeletonLine, { height: 10, width: '55%' }]} />
+                </View>
+              </Animated.View>
+            </View>
+          ))}
+        </View>
+      </View>
+    </ScrollView>
+  );
+}
+
 function ShopView({
+  header,
   now,
   onRefresh,
   refreshing,
   shop,
 }: {
+  readonly header: ReactNode;
   readonly now: number;
   readonly onRefresh: () => void;
   readonly refreshing: boolean;
   readonly shop: Shop;
 }) {
   const { width } = useWindowDimensions();
-  const columns = width >= 700 ? 4 : 2;
+  // One offer per row at the accessibility text sizes, so names and prices fit.
+  const textStep = useTextSizeStep();
+  const columns = width >= 700 ? 4 - textStep : textStep === 2 ? 1 : 2;
   const current = shop.expiresAt === null || Date.parse(shop.expiresAt) > now;
   const bundles = shop.bundles.filter((bundle) => Date.parse(bundle.expiresAt) > now);
   const nightMarket =
@@ -116,6 +241,7 @@ function ShopView({
           tintColor={palette.textMuted}
         />
       }>
+      {header}
       <SectionHeader
         detail={current && shop.expiresAt ? `Ends in ${timeLeft(shop.expiresAt, now)}` : null}
         title={current ? 'Daily offers' : `Store from ${day(`${shop.rotationDate}T00:00:00Z`)}`}
@@ -137,7 +263,7 @@ function ShopView({
             detail={`Ends in ${timeLeft(nightMarket.expiresAt, now)}`}
             title="Night Market"
           />
-          <Grid columns={columns}>
+          <Grid columns={columns} startIndex={shop.offers.length}>
             {nightMarket.offers.map((offer, index) => (
               <OfferCard key={`${offer.skinUuid}-${index}`} {...offer} tier={tiers.data?.get(offer.skinUuid ?? '')} />
             ))}
@@ -148,8 +274,12 @@ function ShopView({
       {bundles.length > 0 ? (
         <>
           {bundles.length > 1 ? <SectionHeader detail={null} title="Bundles" /> : null}
-          {bundles.map((bundle) => (
-            <BundleCard bundle={bundle} key={bundle.bundleUuid} now={now} />
+          {bundles.map((bundle, index) => (
+            <Animated.View
+              entering={cardEntrance(shop.offers.length + nightMarketCount(nightMarket) + index)}
+              key={bundle.bundleUuid}>
+              <BundleCard bundle={bundle} now={now} />
+            </Animated.View>
           ))}
         </>
       ) : null}
@@ -159,10 +289,15 @@ function ShopView({
 
 function Countdown({ text }: { readonly text: string }) {
   const label = <Text style={styles.detail}>{text}</Text>;
+  // One VoiceOver element with the whole sentence, not a bare "3h 2m".
   return isLiquidGlassAvailable() ? (
-    <GlassView style={styles.timer}>{label}</GlassView>
+    <GlassView accessibilityLabel={text} accessible style={styles.timer}>
+      {label}
+    </GlassView>
   ) : (
-    <View style={[styles.timer, styles.timerFallback]}>{label}</View>
+    <View accessibilityLabel={text} accessible style={[styles.timer, styles.timerFallback]}>
+      {label}
+    </View>
   );
 }
 
@@ -177,13 +312,41 @@ function SectionHeader({ detail, title }: { readonly detail: string | null; read
   );
 }
 
-function Grid({ children, columns }: { readonly children: ReactNode[]; readonly columns: number }) {
+/**
+ * The cards rise into place one after another when the store first shows, on
+ * a soft spring. Pull-to-refresh and coming back to the app keep them still,
+ * and Reduce Motion turns the entrance off.
+ */
+function cardEntrance(index: number) {
+  return FadeInDown.delay(Math.min(index, 8) * 55)
+    .springify()
+    .damping(18)
+    .stiffness(170)
+    .reduceMotion(ReduceMotion.System);
+}
+
+function nightMarketCount(nightMarket: Shop['nightMarket']): number {
+  return nightMarket?.offers.length ?? 0;
+}
+
+function Grid({
+  children,
+  columns,
+  startIndex = 0,
+}: {
+  readonly children: ReactNode[];
+  readonly columns: number;
+  readonly startIndex?: number;
+}) {
   return (
     <View style={styles.grid}>
       {children.map((child, index) => (
-        <View key={index} style={[styles.cell, { width: `${100 / columns}%` }]}>
+        <Animated.View
+          entering={cardEntrance(startIndex + index)}
+          key={index}
+          style={[styles.cell, { width: `${100 / columns}%` }]}>
           {child}
-        </View>
+        </Animated.View>
       ))}
     </View>
   );
@@ -208,21 +371,37 @@ function OfferCard({
   readonly tier?: Tier;
   readonly weaponName: string | null;
 }) {
-  const { isWatched } = useWatchlist();
+  const { isWatched, selectedAccount, toggle } = useWatchlist();
   const watched = skinUuid !== null && isWatched(skinUuid);
+
+  async function onToggle() {
+    if (!skinUuid) return;
+    const error = await toggle(skinUuid);
+    if (error) Alert.alert('Watchlist not updated', error);
+  }
 
   const card = (
     <CardPressable
+      accessibilityActions={
+        skinUuid && selectedAccount
+          ? [{ label: watched ? 'Stop watching' : 'Watch', name: 'toggleWatch' }]
+          : undefined
+      }
+      accessibilityHint={skinUuid ? 'Opens the skin' : undefined}
       accessibilityLabel={[displayName, tier?.name, vp(price), discountPercent ? discountPercent + '% off' : null, watched ? 'on your watchlist' : null]
         .filter(Boolean)
         .join(', ')}
       accessibilityRole={skinUuid ? 'button' : undefined}
       disabled={!skinUuid}
+      onAccessibilityAction={(event) => {
+        if (event.nativeEvent.actionName === 'toggleWatch') void onToggle();
+      }}
       style={watched ? { ...styles.card, ...styles.watched } : styles.card}>
       <View style={[styles.art, tier?.color ? { backgroundColor: tier.color.slice(0, 7) + '14' } : null]}>
         {displayIcon ? (
           <Image
             contentFit="contain"
+            accessible={false}
             source={{ uri: displayIcon }}
             style={styles.offerImage}
             transition={160}
@@ -247,11 +426,7 @@ function OfferCard({
           ) : null}
         </View>
       </View>
-      {watched ? (
-        <View style={styles.badge}>
-          <SymbolView name="star.fill" size={13} tintColor={palette.background} />
-        </View>
-      ) : null}
+      <WatchedBadge watched={watched} />
     </CardPressable>
   );
 
@@ -310,12 +485,17 @@ function BundleCard({ bundle, now }: { readonly bundle: Bundle; readonly now: nu
 function BundleRow({ item }: { readonly item: Bundle['items'][number] }) {
   const { isWatched } = useWatchlist();
   if (!item.skinUuid) return null;
+  const watched = isWatched(item.skinUuid);
 
   return (
     <Link
       asChild
       href={{ params: { skinUuid: item.skinUuid }, pathname: '/store/skin/[skinUuid]' }}>
       <CardPressable
+        accessibilityHint="Opens the skin"
+        accessibilityLabel={[item.displayName, vp(item.price), watched ? 'on your watchlist' : null]
+          .filter(Boolean)
+          .join(', ')}
         accessibilityRole="button"
         style={styles.bundleRow}>
         <View style={styles.bundleRowArt}>
@@ -330,7 +510,7 @@ function BundleRow({ item }: { readonly item: Bundle['items'][number] }) {
         <Text numberOfLines={1} style={styles.bundleRowName}>
           {item.displayName}
         </Text>
-        {isWatched(item.skinUuid) ? (
+        {watched ? (
           <SymbolView name="star.fill" size={13} tintColor={palette.tint} />
         ) : null}
         {item.price !== null ? <Text style={styles.detail}>{vp(item.price)}</Text> : null}
@@ -383,21 +563,10 @@ const styles = StyleSheet.create({
   },
   weapon: {
     color: palette.textMuted,
-    fontSize: 11,
-    letterSpacing: 1,
+    fontSize: 12,
+    letterSpacing: 0.8,
     marginBottom: 3,
     textTransform: 'uppercase',
-  },
-  badge: {
-    alignItems: 'center',
-    backgroundColor: palette.tint,
-    borderRadius: 12,
-    height: 24,
-    justifyContent: 'center',
-    position: 'absolute',
-    right: 8,
-    top: 8,
-    width: 24,
   },
   bundle: {
     backgroundColor: palette.card,
@@ -418,7 +587,17 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   bundleName: { color: palette.text, flexShrink: 1, fontSize: 20, fontWeight: '700' },
-  bundleRow: { alignItems: 'center', backgroundColor: 'rgba(8,9,11,0.76)', borderRadius: 22, flexDirection: 'row', gap: 8, minHeight: 44, paddingHorizontal: 12 },
+  bundleRow: {
+    alignItems: 'center',
+    backgroundColor: 'rgba(8,9,11,0.76)',
+    borderCurve: 'continuous',
+    borderRadius: 22,
+    flexDirection: 'row',
+    gap: 8,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
   bundleRowArt: { height: 32, width: 50 },
   bundleRowName: { color: palette.text, flex: 1, fontSize: 15 },
   card: {
@@ -435,7 +614,7 @@ const styles = StyleSheet.create({
   detail: { color: palette.textMuted, fontSize: 13, fontVariant: ['tabular-nums'] },
   discount: { color: palette.text, fontSize: 13, fontWeight: '700' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: 12 },
-  name: { flexGrow: 1, color: palette.text, fontSize: 15, fontWeight: '600', lineHeight: 20, minHeight: 20 },
+  name: { flexGrow: 1, color: palette.text, fontSize: 15, fontWeight: '600' },
   note: { color: palette.textMuted, fontSize: 13, lineHeight: 18, paddingHorizontal: 6 },
   price: { color: palette.text, fontSize: 13, fontVariant: ['tabular-nums'], fontWeight: '600' },
   priceRow: { alignItems: 'baseline', flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
@@ -448,7 +627,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     paddingVertical: 8,
   },
+  largeTitle: { color: palette.text, flexShrink: 1, fontSize: 34, fontWeight: '700' },
+  scrim: {
+    backgroundColor: 'rgba(8,9,11,0.94)',
+    left: 0,
+    position: 'absolute',
+    right: 0,
+    top: 0,
+  },
   sectionTitle: { color: palette.text, flexShrink: 1, fontSize: 20, fontWeight: '700' },
+  skeletonCaption: { gap: 8 },
+  skeletonLine: { backgroundColor: 'rgba(255,255,255,0.08)', borderRadius: 6, height: 14 },
+  skeletonPill: { backgroundColor: palette.card, borderRadius: 24, height: 30, width: 128 },
+  stateScreen: { backgroundColor: palette.background, flex: 1 },
+  titleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 12,
+    justifyContent: 'space-between',
+    minHeight: 52,
+    paddingBottom: 4,
+    paddingHorizontal: 6,
+    paddingTop: 4,
+  },
   was: { color: palette.textMuted, fontSize: 13, textDecorationLine: 'line-through' },
   watched: { borderColor: palette.tint, borderWidth: 1 },
 });
